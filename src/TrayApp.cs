@@ -1,4 +1,4 @@
-// Điểm vào chương trình: icon khay hiện ngày âm, menu, cấu hình, chạy cùng Windows.
+﻿// Điểm vào chương trình: icon khay hiện ngày âm, menu, cấu hình, chạy cùng Windows.
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -136,14 +136,14 @@ namespace LichAm
 
             tray = new NotifyIcon();
             tray.ContextMenuStrip = menu;
-            tray.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) Toggle(Rectangle.Empty); };
+            tray.MouseClick += delegate(object s, MouseEventArgs e) { if (e.Button == MouseButtons.Left) Toggle(Rectangle.Empty, false); };
             UpdateIcon(true);
             tray.Visible = true;
 
             hook = new ClockHook();
             hook.Enabled = miReplace.Checked;
             hook.PopupBounds = delegate { return cal.ShownBounds; };
-            hook.ClockClicked += delegate(Rectangle r) { cal.BeginInvoke((Action)delegate { Toggle(r); }); };
+            hook.ClockClicked += delegate(Rectangle r) { cal.BeginInvoke((Action)delegate { Toggle(r, true); }); };
             hook.OutsideClick += delegate { cal.BeginInvoke((Action)delegate { if (!cal.MenuOpen) cal.HidePopup(); }); };
             EventStore.Changed += delegate { Settings.Set("LastNotify", 0); cal.BeginInvoke((Action)CheckReminders); };
             tray.BalloonTipClicked +=delegate { if (balloonDate.HasValue) cal.ShowDate(balloonDate.Value); };
@@ -212,10 +212,14 @@ namespace LichAm
             if (Settings.PromoteTrayIcon()) { tray.Visible = false; tray.Visible = true; }   // đăng ký lại để Explorer áp dụng
         }
 
-        void Toggle(Rectangle anchor)
+        void Toggle(Rectangle anchor, bool fromClock)
         {
-            if (cal.Visible) { cal.HidePopup(); return; }
-            if ((DateTime.Now - cal.LastHidden).TotalMilliseconds < 400) return;   // vừa đóng do bấm ra ngoài
+            bool really = cal.ReallyShown;
+            Log.W("Toggle: clock=" + fromClock + " Visible=" + cal.Visible + " really=" + really + " tuLucDong=" + (DateTime.Now - cal.LastHidden).TotalMilliseconds);
+            if (really) { cal.HidePopup(); return; }
+            if (cal.Visible) { cal.ShowNear(anchor); return; }   // đang mở nhưng bị che hoặc bị giấu: đưa lên lại, không đóng
+            // Bấm icon khay: lịch vừa tự đóng vì chính cú bấm này (mất chọn) thì không mở lại.
+            if (!fromClock && (DateTime.Now - cal.LastHidden).TotalMilliseconds < 400) return;
             cal.ShowNear(anchor);
         }
 

@@ -81,6 +81,18 @@ namespace LichAm
         }
     }
 
+    // Nhật ký chẩn đoán, chỉ ghi khi biến môi trường VN_LICHAM_LOG=1.
+    static class Log
+    {
+        static readonly bool on = Environment.GetEnvironmentVariable("VN_LICHAM_LOG") == "1";
+        public static void W(string s)
+        {
+            if (!on) return;
+            try { System.IO.File.AppendAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "VN_LichAm.log"), DateTime.Now.ToString("HH:mm:ss.fff") + " " + s + "\r\n"); }
+            catch { }
+        }
+    }
+
     static class Native
     {
         [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
@@ -102,8 +114,30 @@ namespace LichAm
             catch { }
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        struct MOUSEINPUT { public int dx, dy; public uint mouseData, dwFlags, time; public IntPtr extra; }
+        [StructLayout(LayoutKind.Sequential)]
+        struct INPUT { public uint type; public MOUSEINPUT mi; }
+        [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] inputs, int size);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+        [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(System.Drawing.Point p);
+        [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
+
+        // Đưa cửa sổ lên trên cùng và giành quyền được chọn. Windows chỉ cho việc này khi tiến trình vừa
+        // tạo ra thao tác nhập, nên gửi một thao tác chuột "rỗng" (không di chuyển, không bấm) trước.
         public static void ForceForeground(IntPtr h)
         {
+            SetWindowPos(h, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0040);   // HWND_TOPMOST, NOSIZE|NOMOVE|SHOWWINDOW
+            if (GetForegroundWindow() == h) return;
+            try
+            {
+                INPUT[] inp = new INPUT[1];
+                inp[0].type = 0;   // INPUT_MOUSE, không cờ nào: không làm gì cả
+                SendInput(1, inp, Marshal.SizeOf(typeof(INPUT)));
+            }
+            catch { }
+            SetForegroundWindow(h);
+            if (GetForegroundWindow() == h) return;
             IntPtr fg = GetForegroundWindow();
             uint fgThread = GetWindowThreadProcessId(fg, IntPtr.Zero);
             uint me = GetCurrentThreadId();
@@ -113,7 +147,15 @@ namespace LichAm
                 SetForegroundWindow(h);
                 AttachThreadInput(me, fgThread, false);
             }
-            else SetForegroundWindow(h);
+        }
+
+        // Cửa sổ có đang thật sự nhìn thấy được ở điểm giữa và góc trên không (không bị cửa sổ khác che).
+        public static bool OnTopAt(IntPtr h, System.Drawing.Rectangle r)
+        {
+            System.Drawing.Point[] pts = { new System.Drawing.Point(r.Left + r.Width / 2, r.Top + r.Height / 2), new System.Drawing.Point(r.Left + 30, r.Top + 30) };
+            foreach (System.Drawing.Point p in pts)
+                if (GetAncestor(WindowFromPoint(p), 2) != h) return false;   // GA_ROOT
+            return true;
         }
     }
 }

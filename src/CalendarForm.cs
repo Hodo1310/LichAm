@@ -1,4 +1,4 @@
-// Cửa sổ lịch bật lên cạnh đồng hồ taskbar, vẽ tay toàn bộ.
+﻿// Cửa sổ lịch bật lên cạnh đồng hồ taskbar, vẽ tay toàn bộ.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -182,12 +182,24 @@ namespace LichAm
             Popup();
         }
 
+        DateTime shownAt = DateTime.MinValue;
+
+        // Lịch đang mở và người dùng thật sự nhìn thấy (không bị che, không bị Win+D giấu).
+        public bool ReallyShown
+        {
+            get { return Visible && WindowState != FormWindowState.Minimized && Native.OnTopAt(Handle, Bounds); }
+        }
+
         void Popup()
         {
+            Log.W("Popup: hien");
+            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            shownAt = DateTime.Now;
             Show();
-            Activate();
             Native.ForceForeground(Handle);
+            Activate();
             ShownBounds = Bounds;
+            Log.W("Popup: xong, Visible=" + Visible + " fg=" + (Native.GetForegroundWindow() == Handle));
         }
 
         void Place(Rectangle anchor)
@@ -206,6 +218,7 @@ namespace LichAm
         public void HidePopup()
         {
             if (!Visible) return;
+            Log.W("HidePopup tu: " + new System.Diagnostics.StackTrace().GetFrame(1).GetMethod().Name);
             Hide();
             LastHidden = DateTime.Now;
             ShownBounds = Rectangle.Empty;
@@ -214,6 +227,8 @@ namespace LichAm
         protected override void OnDeactivate(EventArgs e)
         {
             base.OnDeactivate(e);
+            // Bỏ qua lần mất chọn ngay sau khi vừa hiện (Windows chuyển quyền chọn qua lại), bấm ra ngoài đã có phần bắt chuột lo.
+            if ((DateTime.Now - shownAt).TotalMilliseconds < 600) { Log.W("Deactivate bo qua (vua hien)"); return; }
             if (!MenuOpen) HidePopup();
         }
 

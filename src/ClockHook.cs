@@ -51,9 +51,36 @@ namespace LichAm
             proc = HookProc;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public int x, y; }
+        [DllImport("user32.dll")] static extern int GetMessage(out MSG m, IntPtr h, uint min, uint max);
+        [DllImport("user32.dll")] static extern bool TranslateMessage(ref MSG m);
+        [DllImport("user32.dll")] static extern IntPtr DispatchMessage(ref MSG m);
+        [DllImport("user32.dll")] static extern bool PostThreadMessage(uint thread, uint msg, IntPtr w, IntPtr l);
+        [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+        Thread hookThread;
+        volatile uint hookThreadId;
+
+        // Phần bắt chuột chạy trên luồng riêng chỉ để nhận sự kiện chuột. Giao diện có bận vẽ thì
+        // Windows vẫn nhận được trả lời ngay, không bỏ qua cú bấm và không tự gỡ phần bắt chuột.
         public void Start()
         {
-            hook = SetWindowsHookEx(WH_MOUSE_LL, proc, GetModuleHandle(null), 0);
+            ManualResetEvent ready = new ManualResetEvent(false);
+            hookThread = new Thread(delegate()
+            {
+                hookThreadId = GetCurrentThreadId();
+                hook = SetWindowsHookEx(WH_MOUSE_LL, proc, GetModuleHandle(null), 0);
+                Log.W("Hook: cai " + (hook != IntPtr.Zero ? "OK" : "LOI"));
+                ready.Set();
+                MSG m;
+                while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) { TranslateMessage(ref m); DispatchMessage(ref m); }
+                if (hook != IntPtr.Zero) { UnhookWindowsHookEx(hook); hook = IntPtr.Zero; }
+            });
+            hookThread.IsBackground = true;
+            hookThread.Priority = ThreadPriority.AboveNormal;
+            hookThread.Start();
+            ready.WaitOne(3000);
+
             scanner = new Thread(ScanLoop);
             scanner.IsBackground = true;
             scanner.SetApartmentState(ApartmentState.MTA);
@@ -89,6 +116,7 @@ namespace LichAm
                             Rectangle clock = Enabled && msg == WM_LBUTTONDOWN ? ClockAt(p) : Rectangle.Empty;
                             if (!clock.IsEmpty)
                             {
+                                Log.W("Hook: bam dong ho");
                                 swallowUp = true;
                                 if (ClockClicked != null) ClockClicked(clock);
                                 return (IntPtr)1;   // nuốt cú bấm để Windows không mở khay lịch gốc
@@ -177,7 +205,7 @@ namespace LichAm
         {
             running = false;
             rescan.Set();
-            if (hook != IntPtr.Zero) { UnhookWindowsHookEx(hook); hook = IntPtr.Zero; }
+            if (hookThreadId != 0) PostThreadMessage(hookThreadId, 0x0012, IntPtr.Zero, IntPtr.Zero);   // WM_QUIT
         }
     }
 }
