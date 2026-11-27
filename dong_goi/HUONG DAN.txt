@@ -1,0 +1,28 @@
+﻿LỊCH ÂM VIỆT NAM 1.1
+Lịch âm thay cho khay lịch của Windows 10 và Windows 11.
+
+CÀI ĐẶT
+1. Giải nén cả thư mục ra một chỗ bất kỳ, ví dụ Desktop. Đừng chạy thẳng trong file zip.
+2. Bấm đúp vào "Cai dat.cmd".
+3. Nếu Windows hiện bảng "Windows protected your PC", bấm "More info" rồi "Run anyway". Bảng này hiện vì chương trình chưa mua chữ ký số, không phải do có virus.
+
+Chương trình được chép vào %LOCALAPPDATA%\Programs\VN_LichAm, có lối tắt trong menu Start và tự chạy mỗi lần mở máy. Không cần quyền quản trị, không cần cài thêm .NET vì Windows 10 và 11 đã có sẵn.
+
+Sau khi cài, Windows 11 thường giấu icon mới vào nhóm ẩn (mũi tên ^ cạnh đồng hồ). Bấm vào mũi tên rồi kéo icon số ngày âm ra taskbar để lúc nào cũng thấy ngày âm.
+
+CÁCH DÙNG
+Bấm vào đồng hồ hoặc icon số ngày âm để mở lịch. Lăn chuột hoặc dùng PageUp, PageDown để đổi tháng, phím mũi tên để chọn ngày, Home để về hôm nay.
+
+Phần đầu lịch hiện ngày âm, can chi, ngày hoàng đạo hoặc hắc đạo, tiết khí và giờ tốt của ngày đang chọn. Ô ngày có gạch xanh lá là ngày hoàng đạo, chấm cam là ngày lễ, chấm xanh dương là sự kiện bạn tự thêm.
+
+Muốn thêm ngày giỗ, sinh nhật thì bấm chuột phải vào ngày đó trên lịch và chọn "Thêm sự kiện". Ngày giỗ nên để âm lịch. Mỗi ngày chương trình nhắc một lần các sự kiện sắp tới, số ngày nhắc trước do bạn chọn.
+
+Bấm chuột phải vào icon để đổi ngày âm dương, quản lý sự kiện, bật tắt việc thay lịch Windows hoặc thoát chương trình.
+
+Ngày hoàng đạo tính theo tháng âm lịch như phần lớn lịch vạn niên. Ngày quan trọng như khởi công, động thổ nên đối chiếu thêm với người xem ngày.
+
+CHUYỂN SANG MÁY KHÁC
+Sự kiện lưu trong file %APPDATA%\VN_LichAm\su_kien.txt. Chép file này sang đúng chỗ đó ở máy mới là có lại danh sách.
+
+GỠ CÀI ĐẶT
+Bấm đúp vào "Go cai dat.cmd". Danh sách sự kiện vẫn được giữ lại.

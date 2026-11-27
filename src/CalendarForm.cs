@@ -1,0 +1,509 @@
+// Cửa sổ lịch bật lên cạnh đồng hồ taskbar, vẽ tay toàn bộ.
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+
+namespace LichAm
+{
+    public class CalendarForm : Form
+    {
+        static readonly string[] ThuDai = { "Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy" };
+        static readonly string[] ThuNgan = { "T2", "T3", "T4", "T5", "T6", "T7", "CN" };
+
+        Theme th;
+        float sc;
+        DateTime viewMonth, selected, today;
+        readonly DateTime[] cellDate = new DateTime[42];
+        readonly LunarDate[] cellLunar = new LunarDate[42];
+        readonly bool[] cellHoliday = new bool[42];
+        readonly bool[] cellOff = new bool[42];
+        readonly bool[] cellEvent = new bool[42];
+        readonly bool[] cellGood = new bool[42];
+        readonly Rectangle[] cellRect = new Rectangle[42];
+        Rectangle rCard, rPrev, rNext, rToday, rConvert, rEvents, rSettings, rMonthTitle;
+        int pad, yInfo, ySep, yMonth, yWeek, yGrid, cellW, cellH, yLegend, yFooter;
+        ContextMenuStrip cellMenu;
+        DateTime menuDate;
+        static readonly Color EventColor = Color.FromArgb(0, 150, 200);
+        static readonly Color GoodColor = Color.FromArgb(40, 160, 70);
+        string hover = "";
+        int hoverCell = -1;
+        string monthSub = "";
+
+        Font fBig, fCardSmall, fTitle, fLunar, fSmall, fMonth, fMonthSub, fWeek, fCellNum, fCellLunar, fBtn, fIcon;
+
+        public DateTime LastHidden = DateTime.MinValue;
+        public Rectangle ShownBounds = Rectangle.Empty;
+        public event EventHandler ConvertRequested;
+        public event EventHandler EventsRequested;
+        public event Action<DateTime> AddEventRequested;
+
+        public CalendarForm()
+        {
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            TopMost = true;
+            StartPosition = FormStartPosition.Manual;
+            KeyPreview = true;
+            Text = "Lịch âm";
+            SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+
+            using (Graphics g = CreateGraphics()) sc = g.DpiX / 96f;
+            fBig = new Font("Segoe UI Semibold", 26f);
+            fCardSmall = new Font("Segoe UI", 8.5f);
+            fTitle = new Font("Segoe UI Semibold", 11.5f);
+            fLunar = new Font("Segoe UI Semibold", 10f);
+            fSmall = new Font("Segoe UI", 9f);
+            fMonth = new Font("Segoe UI Semibold", 11.5f);
+            fMonthSub = new Font("Segoe UI", 8.5f);
+            fWeek = new Font("Segoe UI Semibold", 8.5f);
+            fCellNum = new Font("Segoe UI", 11f);
+            fCellLunar = new Font("Segoe UI", 7.5f);
+            fBtn = new Font("Segoe UI", 9f);
+            fIcon = new Font("Segoe MDL2 Assets", 9f);
+
+            BuildLayout();
+            th = Theme.Current();
+            BackColor = th.Back;
+            today = DateTime.Today;
+            SetView(today, today);
+
+            cellMenu = new ContextMenuStrip();
+            cellMenu.Font = new Font("Segoe UI", 9.5f);
+            cellMenu.Opening += delegate
+            {
+                LunarDate l = Lunar.FromSolar(menuDate);
+                cellMenu.Items[0].Text = "Thêm sự kiện vào ngày " + l.Day + "/" + l.Month + " âm lịch...";
+            };
+            cellMenu.Items.Add("Thêm sự kiện", null, delegate { HidePopup(); if (AddEventRequested != null) AddEventRequested(menuDate); });
+            cellMenu.Items.Add("Đổi ngày này sang âm/dương...", null, delegate { selected = menuDate; if (ConvertRequested != null) ConvertRequested(this, EventArgs.Empty); });
+            cellMenu.Items.Add("Quản lý sự kiện...", null, delegate { HidePopup(); if (EventsRequested != null) EventsRequested(this, EventArgs.Empty); });
+
+            EventStore.Changed += delegate { if (IsHandleCreated) BeginInvoke((Action)delegate { SetView(viewMonth, selected); }); };
+        }
+
+        public bool MenuOpen { get { return cellMenu != null && cellMenu.Visible; } }
+
+        int S(float v) { return (int)Math.Round(v * sc); }
+
+        void BuildLayout()
+        {
+            pad = S(16);
+            int w = S(372);
+            rCard = new Rectangle(pad, pad, S(78), S(78));
+            yInfo = rCard.Bottom + S(10);
+            ySep = yInfo + S(100);
+            yMonth = ySep + S(10);
+            int bh = S(32);
+            rNext = new Rectangle(w - pad - bh, yMonth + S(2), bh, bh);
+            rPrev = new Rectangle(rNext.Left - bh - S(2), rNext.Top, bh, bh);
+            rToday = new Rectangle(rPrev.Left - S(74), rNext.Top, S(70), bh);
+            rMonthTitle = new Rectangle(pad, yMonth, rToday.Left - pad, S(40));
+            yWeek = yMonth + S(46);
+            yGrid = yWeek + S(26);
+            cellW = (w - 2 * pad) / 7;
+            cellH = S(44);
+            for (int i = 0; i < 42; i++)
+                cellRect[i] = new Rectangle(pad + (i % 7) * cellW, yGrid + (i / 7) * cellH, cellW, cellH);
+            yLegend = yGrid + 6 * cellH + S(6);
+            yFooter = yLegend + S(24);
+            rConvert = new Rectangle(pad - S(6), yFooter, S(178), S(30));
+            rEvents = new Rectangle(rConvert.Right + S(2), yFooter, S(86), S(30));
+            rSettings = new Rectangle(w - pad - S(84) + S(6), yFooter, S(84), S(30));
+            ClientSize = new Size(w, yFooter + S(30) + S(12));
+        }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams cp = base.CreateParams;
+                cp.ClassStyle |= 0x20000;   // CS_DROPSHADOW
+                cp.ExStyle |= 0x80;         // WS_EX_TOOLWINDOW: không hiện trong Alt+Tab
+                return cp;
+            }
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            Native.StyleWindow(Handle, th != null && th.Dark);
+        }
+
+        public void SetView(DateTime month, DateTime sel)
+        {
+            viewMonth = new DateTime(month.Year, month.Month, 1);
+            selected = sel.Date;
+            int offset = ((int)viewMonth.DayOfWeek + 6) % 7;
+            DateTime start = viewMonth.AddDays(-offset);
+            for (int i = 0; i < 42; i++)
+            {
+                DateTime d = start.AddDays(i);
+                cellDate[i] = d;
+                cellLunar[i] = Lunar.FromSolar(d);
+                cellHoliday[i] = Holidays.Get(d, cellLunar[i]).Count > 0;
+                cellOff[i] = Holidays.IsDayOff(d, cellLunar[i]);
+                cellEvent[i] = EventStore.On(d, cellLunar[i]).Count > 0;
+                cellGood[i] = Almanac.HoangDao(Lunar.JdFromDate(d), cellLunar[i]);
+            }
+            LunarDate a = Lunar.FromSolar(viewMonth);
+            LunarDate b = Lunar.FromSolar(viewMonth.AddMonths(1).AddDays(-1));
+            string ta = a.Month + (a.Leap ? " nhuận" : "");
+            string tb = b.Month + (b.Leap ? " nhuận" : "");
+            if (a.Year == b.Year)
+                monthSub = "Âm lịch: tháng " + (ta == tb ? ta : ta + " – " + tb) + " năm " + Lunar.CanChiNam(a.Year);
+            else
+                monthSub = "Âm lịch: tháng " + ta + " " + Lunar.CanChiNam(a.Year) + " – tháng " + tb + " " + Lunar.CanChiNam(b.Year);
+            Invalidate();
+        }
+
+        public void ShowNear(Rectangle anchor)
+        {
+            Theme nt = Theme.Current();
+            th = nt;
+            BackColor = th.Back;
+            Native.StyleWindow(Handle, th.Dark);
+            today = DateTime.Today;
+            SetView(today, today);
+            Place(anchor);
+            Popup();
+        }
+
+        public void ShowDate(DateTime d)
+        {
+            th = Theme.Current();
+            BackColor = th.Back;
+            Native.StyleWindow(Handle, th.Dark);
+            today = DateTime.Today;
+            SetView(d, d);
+            if (!Visible) Place(Rectangle.Empty);
+            Popup();
+        }
+
+        void Popup()
+        {
+            Show();
+            Activate();
+            Native.ForceForeground(Handle);
+            ShownBounds = Bounds;
+        }
+
+        void Place(Rectangle anchor)
+        {
+            Point p = anchor.IsEmpty ? Cursor.Position : new Point(anchor.Left + anchor.Width / 2, anchor.Top + anchor.Height / 2);
+            Screen scr = Screen.FromPoint(p);
+            Rectangle wa = scr.WorkingArea, b = scr.Bounds;
+            int gap = S(12);
+            int x = wa.Right - Width - gap;
+            int y = wa.Bottom - Height - gap;
+            if (wa.Top > b.Top) y = wa.Top + gap;                 // taskbar ở trên
+            if (wa.Left > b.Left) x = wa.Left + gap;              // taskbar bên trái
+            Location = new Point(x, y);
+        }
+
+        public void HidePopup()
+        {
+            if (!Visible) return;
+            Hide();
+            LastHidden = DateTime.Now;
+            ShownBounds = Rectangle.Empty;
+        }
+
+        protected override void OnDeactivate(EventArgs e)
+        {
+            base.OnDeactivate(e);
+            if (!MenuOpen) HidePopup();
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; HidePopup(); }
+            base.OnFormClosing(e);
+        }
+
+        // ---------- Vẽ ----------
+
+        static string MoTaNgayAm(LunarDate l)
+        {
+            string ngay = l.Day <= 10 ? "Mùng " + l.Day : "Ngày " + l.Day;
+            return ngay + " tháng " + l.Month + (l.Leap ? " nhuận" : "") + " năm " + Lunar.CanChiNam(l.Year);
+        }
+
+        void DrawText(Graphics g, string s, Font f, Rectangle r, Color c, TextFormatFlags flags)
+        {
+            TextRenderer.DrawText(g, s, f, r, c, flags | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+        }
+
+        void FillRound(Graphics g, Rectangle r, float rad, Color c)
+        {
+            using (GraphicsPath p = Theme.RoundRect(r, rad)) using (SolidBrush br = new SolidBrush(c)) g.FillPath(br, p);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(th.Back);
+
+            LunarDate sl = Lunar.FromSolar(selected);
+            int jd = Lunar.JdFromDate(selected);
+
+            // Thẻ ngày dương đang chọn
+            FillRound(g, rCard, S(8), th.Accent);
+            Rectangle rNum = new Rectangle(rCard.X, rCard.Y + S(6), rCard.Width, S(48));
+            DrawText(g, selected.Day.ToString(), fBig, rNum, th.AccentText, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            Rectangle rMon = new Rectangle(rCard.X, rCard.Bottom - S(24), rCard.Width, S(18));
+            DrawText(g, "Tháng " + selected.Month, fCardSmall, rMon, th.AccentText, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+
+            int tx = rCard.Right + S(14), tw = ClientSize.Width - tx - pad;
+            DrawText(g, ThuDai[(int)selected.DayOfWeek] + ", " + selected.ToString("dd/MM/yyyy"), fTitle, new Rectangle(tx, rCard.Y + S(2), tw, S(24)), th.Text, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            DrawText(g, MoTaNgayAm(sl), fLunar, new Rectangle(tx, rCard.Y + S(28), tw, S(22)), th.Accent, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            string cc = "Ngày " + Lunar.CanChiNgay(jd) + " · Tháng " + Lunar.CanChiThang(sl.Month, sl.Year);
+            DrawText(g, cc, fSmall, new Rectangle(tx, rCard.Y + S(52), tw, S(20)), th.SubText, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+
+            // Ngày hoàng đạo/hắc đạo và tiết khí
+            int iw = ClientSize.Width - 2 * pad;
+            bool good = Almanac.HoangDao(jd, sl);
+            string hd = (good ? "Ngày hoàng đạo (" : "Ngày hắc đạo (") + Almanac.TenThan(jd, sl) + ")";
+            Size hdSize = TextRenderer.MeasureText(g, hd, fLunar, new Size(iw, S(20)), TextFormatFlags.NoPadding);
+            DrawText(g, hd, fLunar, new Rectangle(pad, yInfo, iw, S(20)), good ? GoodColor : th.SubText, TextFormatFlags.Left);
+            int tk = Almanac.TietKhiIndex(jd);
+            string tiet = (Almanac.BatDauTiet(jd) ? " · Bắt đầu tiết " : " · Tiết ") + Almanac.TietKhi[tk];
+            DrawText(g, tiet, fSmall, new Rectangle(pad + hdSize.Width, yInfo + S(1), iw - hdSize.Width, S(20)), th.SubText, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+
+            // Giờ hoàng đạo
+            string gio = "Giờ tốt: " + string.Join(", ", Almanac.GioHoangDao(jd).ToArray());
+            DrawText(g, gio, fSmall, new Rectangle(pad, yInfo + S(22), iw, S(36)), th.SubText, TextFormatFlags.Left | TextFormatFlags.WordBreak);
+
+            // Sự kiện riêng, ngày lễ hoặc đếm ngược đến Tết
+            List<string> ev = new List<string>();
+            foreach (UserEvent ue in EventStore.On(selected, sl)) ev.Add(ue.Name);
+            List<string> hl = Holidays.Get(selected, sl);
+            if (sl.Day == 15 && !hl.Exists(delegate(string s) { return s.Contains("Rằm"); })) hl.Add("Ngày Rằm");
+            if (sl.Day == 1 && !(sl.Month == 1 && !sl.Leap)) hl.Add("Mùng Một");
+            Rectangle rh = new Rectangle(pad, yInfo + S(60), iw, ySep - yInfo - S(62));
+            if (ev.Count > 0)
+            {
+                string se = "● " + string.Join(" · ", ev.ToArray());
+                Size es = TextRenderer.MeasureText(g, se, fLunar, new Size(iw, rh.Height), TextFormatFlags.NoPadding | TextFormatFlags.WordBreak);
+                DrawText(g, se, fLunar, rh, EventColor, TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
+                if (hl.Count > 0 && es.Height < S(22))
+                    DrawText(g, string.Join(" · ", hl.ToArray()), fSmall, new Rectangle(rh.X, rh.Y + S(19), rh.Width, S(18)), th.Holiday, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            }
+            else if (hl.Count > 0)
+                DrawText(g, string.Join(" · ", hl.ToArray()), fSmall, rh, th.Holiday, TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
+            else
+            {
+                int tetYear = sl.Year + 1;
+                int days = (Lunar.ToSolar(1, 1, tetYear, false) - selected).Days;
+                DrawText(g, "Còn " + days + " ngày nữa đến Tết " + Lunar.CanChiNam(tetYear), fSmall, rh, th.SubText, TextFormatFlags.Left | TextFormatFlags.WordBreak);
+            }
+
+            using (Pen pen = new Pen(th.Border)) g.DrawLine(pen, pad, ySep, ClientSize.Width - pad, ySep);
+
+            // Tiêu đề tháng
+            DrawText(g, "Tháng " + viewMonth.Month + ", " + viewMonth.Year, fMonth, new Rectangle(rMonthTitle.X, rMonthTitle.Y, rMonthTitle.Width, S(22)), th.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            DrawText(g, monthSub, fMonthSub, new Rectangle(rMonthTitle.X, rMonthTitle.Y + S(22), rMonthTitle.Width + S(80), S(18)), th.SubText, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            DrawButton(g, rToday, "Hôm nay", fBtn, "today");
+            DrawButton(g, rPrev, "", fIcon, "prev");
+            DrawButton(g, rNext, "", fIcon, "next");
+
+            // Hàng thứ
+            for (int c = 0; c < 7; c++)
+            {
+                Rectangle r = new Rectangle(pad + c * cellW, yWeek, cellW, S(20));
+                DrawText(g, ThuNgan[c], fWeek, r, c == 6 ? th.Sunday : th.SubText, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            }
+
+            // Lưới ngày
+            for (int i = 0; i < 42; i++)
+            {
+                DateTime d = cellDate[i];
+                LunarDate l = cellLunar[i];
+                Rectangle r = cellRect[i];
+                Rectangle inner = Rectangle.Inflate(r, -S(2), -S(2));
+                bool isToday = d == today, isSel = d == selected, other = d.Month != viewMonth.Month;
+                if (isToday) FillRound(g, inner, S(6), th.Accent);
+                else if (i == hoverCell) FillRound(g, inner, S(6), th.Hover);
+                if (isSel && !isToday)
+                    using (GraphicsPath p = Theme.RoundRect(new RectangleF(inner.X + 0.5f, inner.Y + 0.5f, inner.Width - 1, inner.Height - 1), S(6)))
+                    using (Pen pen = new Pen(th.Accent, Math.Max(1.5f, 1.5f * sc))) g.DrawPath(pen, p);
+
+                Color cn, cl;
+                if (isToday) { cn = th.AccentText; cl = th.AccentText; }
+                else
+                {
+                    cn = (d.DayOfWeek == DayOfWeek.Sunday || cellOff[i]) ? th.Sunday : th.Text;
+                    cl = (l.Day == 1 || l.Day == 15) ? th.LunarFirst : th.SubText;
+                    if (other) { cn = Blend(cn, th.Back, 0.55); cl = Blend(cl, th.Back, 0.55); }
+                }
+                DrawText(g, d.Day.ToString(), fCellNum, new Rectangle(r.X, r.Y + S(4), r.Width, S(22)), cn, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                string ls = l.Day == 1 ? l.Day + "/" + l.Month + (l.Leap ? "N" : "") : l.Day.ToString();
+                DrawText(g, ls, fCellLunar, new Rectangle(r.X, r.Y + S(25), r.Width, S(14)), cl, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                if (cellHoliday[i])
+                {
+                    int dot = Math.Max(4, S(5));
+                    Color dc = isToday ? th.AccentText : th.Holiday;
+                    if (other && !isToday) dc = Blend(dc, th.Back, 0.55);
+                    using (SolidBrush br = new SolidBrush(dc)) g.FillEllipse(br, inner.Right - dot - S(4), inner.Top + S(4), dot, dot);
+                }
+                if (cellEvent[i])
+                {
+                    int dot = Math.Max(4, S(5));
+                    Color dc = isToday ? th.AccentText : EventColor;
+                    if (other && !isToday) dc = Blend(dc, th.Back, 0.55);
+                    using (SolidBrush br = new SolidBrush(dc)) g.FillEllipse(br, inner.Left + S(4), inner.Top + S(4), dot, dot);
+                }
+                if (cellGood[i])
+                {
+                    Color gc = isToday ? th.AccentText : GoodColor;
+                    if (other && !isToday) gc = Blend(gc, th.Back, 0.6);
+                    using (Pen pen = new Pen(gc, Math.Max(1.5f, 2f * sc)))
+                        g.DrawLine(pen, r.X + r.Width / 2 - S(6), r.Bottom - S(4), r.X + r.Width / 2 + S(6), r.Bottom - S(4));
+                }
+            }
+
+            // Chú thích
+            int lx = pad;
+            lx = DrawLegend(g, lx, th.Holiday, "Ngày lễ", false);
+            lx = DrawLegend(g, lx, EventColor, "Sự kiện của bạn", false);
+            DrawLegend(g, lx, GoodColor, "Hoàng đạo", true);
+
+            // Chân
+            DrawLink(g, rConvert, "", "Đổi ngày âm ↔ dương", "convert", th.Accent, TextFormatFlags.Left);
+            DrawLink(g, rEvents, "", "Sự kiện...", "events", th.Accent, TextFormatFlags.Left);
+            DrawLink(g, rSettings, "", "Cài đặt giờ", "settings", th.SubText, TextFormatFlags.Right);
+        }
+
+        int DrawLegend(Graphics g, int x, Color c, string s, bool line)
+        {
+            int cy = yLegend + S(9);
+            using (SolidBrush br = new SolidBrush(c))
+            using (Pen pen = new Pen(c, Math.Max(1.5f, 2f * sc)))
+            {
+                if (line) g.DrawLine(pen, x, cy, x + S(10), cy);
+                else g.FillEllipse(br, x + S(2), cy - S(3), S(6), S(6));
+            }
+            Size sz = TextRenderer.MeasureText(g, s, fCellLunar, new Size(S(200), S(18)), TextFormatFlags.NoPadding);
+            DrawText(g, s, fCellLunar, new Rectangle(x + S(14), yLegend, sz.Width + S(2), S(18)), th.SubText, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            return x + S(14) + sz.Width + S(16);
+        }
+
+        void DrawButton(Graphics g, Rectangle r, string s, Font f, string key)
+        {
+            if (hover == key) FillRound(g, r, S(6), th.Hover);
+            DrawText(g, s, f, r, th.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+
+        void DrawLink(Graphics g, Rectangle r, string icon, string s, string key, Color c, TextFormatFlags align)
+        {
+            if (hover == key) FillRound(g, r, S(6), th.Hover);
+            Rectangle tr = Rectangle.Inflate(r, -S(6), 0);
+            if (icon.Length > 0)
+            {
+                DrawText(g, icon, fIcon, new Rectangle(tr.X, tr.Y, S(18), tr.Height), c, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                tr = new Rectangle(tr.X + S(22), tr.Y, tr.Width - S(22), tr.Height);
+            }
+            DrawText(g, s, fSmall, tr, c, align | TextFormatFlags.VerticalCenter);
+        }
+
+        static Color Blend(Color a, Color b, double t)
+        {
+            return Color.FromArgb((int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t));
+        }
+
+        // ---------- Chuột, bàn phím ----------
+
+        string HitButton(Point p)
+        {
+            if (rPrev.Contains(p)) return "prev";
+            if (rNext.Contains(p)) return "next";
+            if (rToday.Contains(p)) return "today";
+            if (rConvert.Contains(p)) return "convert";
+            if (rEvents.Contains(p)) return "events";
+            if (rSettings.Contains(p)) return "settings";
+            return "";
+        }
+
+        int HitCell(Point p)
+        {
+            for (int i = 0; i < 42; i++) if (cellRect[i].Contains(p)) return i;
+            return -1;
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            string h = HitButton(e.Location);
+            int c = HitCell(e.Location);
+            Cursor = (h.Length > 0 || c >= 0) ? Cursors.Hand : Cursors.Default;
+            if (h != hover || c != hoverCell) { hover = h; hoverCell = c; Invalidate(); }
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            if (hover.Length > 0 || hoverCell >= 0) { hover = ""; hoverCell = -1; Invalidate(); }
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button == MouseButtons.Right)
+            {
+                int rc = HitCell(e.Location);
+                if (rc >= 0) { menuDate = cellDate[rc]; Select(menuDate); cellMenu.Show(this, e.Location); }
+                return;
+            }
+            if (e.Button != MouseButtons.Left) return;
+            string h = HitButton(e.Location);
+            if (h == "events") { HidePopup(); if (EventsRequested != null) EventsRequested(this, EventArgs.Empty); return; }
+            if (h == "prev") SetView(viewMonth.AddMonths(-1), selected);
+            else if (h == "next") SetView(viewMonth.AddMonths(1), selected);
+            else if (h == "today") { today = DateTime.Today; SetView(today, today); }
+            else if (h == "convert") { if (ConvertRequested != null) ConvertRequested(this, EventArgs.Empty); }
+            else if (h == "settings")
+            {
+                HidePopup();
+                try { System.Diagnostics.Process.Start("ms-settings:dateandtime"); } catch { }
+            }
+            else
+            {
+                int c = HitCell(e.Location);
+                if (c >= 0) Select(cellDate[c]);
+            }
+        }
+
+        protected override void OnMouseWheel(MouseEventArgs e)
+        {
+            base.OnMouseWheel(e);
+            SetView(viewMonth.AddMonths(e.Delta > 0 ? -1 : 1), selected);
+        }
+
+        void Select(DateTime d)
+        {
+            if (d.Month != viewMonth.Month || d.Year != viewMonth.Year) SetView(d, d);
+            else { selected = d; Invalidate(); }
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            switch (keyData)
+            {
+                case Keys.Escape: HidePopup(); return true;
+                case Keys.Left: Select(selected.AddDays(-1)); return true;
+                case Keys.Right: Select(selected.AddDays(1)); return true;
+                case Keys.Up: Select(selected.AddDays(-7)); return true;
+                case Keys.Down: Select(selected.AddDays(7)); return true;
+                case Keys.PageUp: Select(selected.AddMonths(-1)); return true;
+                case Keys.PageDown: Select(selected.AddMonths(1)); return true;
+                case Keys.Home: today = DateTime.Today; SetView(today, today); return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
+        public DateTime Selected { get { return selected; } }
+    }
+}

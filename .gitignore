@@ -1,0 +1,4 @@
+# File sinh ra khi biên dịch và đóng gói, tạo lại bằng build.ps1 và dong_goi.ps1
+VN_LichAm.exe
+VN_LichAm_*.zip
+*.pdb
