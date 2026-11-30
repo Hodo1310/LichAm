@@ -2,31 +2,66 @@
 
 Lịch âm thay cho khay lịch của Windows 10 và Windows 11. Bấm vào đồng hồ trên thanh tác vụ là ra lịch có ngày âm, can chi, ngày hoàng đạo, tiết khí và giờ tốt.
 
-**[Tải bản mới nhất (VN_LichAm_1.2.zip)](https://github.com/Hodo1310/LichAm/releases/latest)**
+**[Tải bản mới nhất](https://github.com/Hodo1310/LichAm/releases/latest)**, chọn file `VN_LichAm_...zip` ở mục Assets. Miễn phí, không quảng cáo, không cần quyền Admin.
+
+| Lịch | Sự kiện của bạn |
+|---|---|
+| ![Lịch âm](docs/lich.png) | ![Danh sách sự kiện](docs/su-kien.png) |
 
 ## Tính năng
 
-- Icon số ngày âm cạnh đồng hồ, bấm vào đồng hồ hoặc icon để mở lịch.
-- Phần đầu lịch hiện ngày âm, can chi, ngày hoàng đạo hoặc hắc đạo, tiết khí và giờ tốt của ngày đang chọn.
+**Xem lịch**
+- Icon số ngày âm nằm cạnh đồng hồ. Bấm vào đồng hồ hoặc icon là mở lịch.
+- Phần đầu lịch hiện ngày âm, can chi, ngày hoàng đạo hoặc hắc đạo, tiết khí, giờ tốt và số ngày còn lại đến Tết.
 - Ô ngày có gạch xanh lá là ngày hoàng đạo, chấm cam là ngày lễ, chấm xanh dương là sự kiện bạn tự thêm.
-- Thêm ngày giỗ, sinh nhật bằng chuột phải vào ngày trên lịch. Ngày giỗ để theo âm lịch. Mỗi ngày chương trình nhắc một lần các sự kiện sắp tới.
-- Đổi ngày âm sang dương và ngược lại.
-- Lăn chuột hoặc PageUp, PageDown để đổi tháng, phím mũi tên để chọn ngày, Home để về hôm nay.
+- Lăn chuột hoặc bấm PageUp, PageDown để đổi tháng, phím mũi tên để chọn ngày, Home để về hôm nay.
+- Màu lịch theo chế độ sáng, tối và màu nhấn của Windows.
 
-Ngày hoàng đạo tính theo tháng âm lịch như phần lớn lịch vạn niên. Với việc lớn như khởi công, động thổ, nên đối chiếu thêm với người xem ngày.
+**Ngày giỗ, sinh nhật**
+- Bấm chuột phải vào một ngày trên lịch để thêm sự kiện. Ngày giỗ nên để theo âm lịch.
+- Sự kiện lặp lại hằng năm. Mỗi ngày chương trình nhắc một lần các sự kiện sắp tới, nhắc trước bao nhiêu ngày thì bạn tự chọn.
+- Giỗ rơi vào tháng nhuận thì tính vào tháng thường. Giỗ ngày 30 mà năm đó tháng thiếu thì tính vào ngày 29.
+
+**Đổi ngày**
+- Đổi ngày âm sang dương và ngược lại, có chọn tháng nhuận.
+
+Âm lịch tính theo thuật toán thiên văn của Hồ Ngọc Đức, múi giờ Việt Nam. Ngày hoàng đạo tính theo tháng âm lịch như phần lớn lịch vạn niên. Với việc lớn như khởi công, động thổ, bạn nên đối chiếu thêm với người xem ngày.
 
 ## Cài đặt
 
-1. Tải file zip ở mục [Releases](https://github.com/Hodo1310/LichAm/releases/latest) và giải nén cả thư mục ra một chỗ, ví dụ Desktop. Đừng chạy thẳng trong file zip.
+1. Tải file zip ở mục [Releases](https://github.com/Hodo1310/LichAm/releases/latest) rồi giải nén cả thư mục ra một chỗ, ví dụ Desktop. Đừng chạy thẳng trong file zip.
 2. Bấm đúp vào `Cai dat.cmd`.
-3. Nếu Windows hiện bảng "Windows protected your PC", bấm "More info" rồi "Run anyway". Bảng này hiện vì chương trình chưa mua chữ ký số.
 
-Chương trình được chép vào `%LOCALAPPDATA%\Programs\VN_LichAm`, có lối tắt trong menu Start và tự chạy khi mở máy. Không cần quyền quản trị, không cần cài thêm .NET.
+Chương trình được chép vào `%LOCALAPPDATA%\Programs\VN_LichAm`, có lối tắt trong menu Start và tự chạy khi mở máy. Không cần cài thêm .NET.
 
-Windows 11 thường giấu icon mới vào nhóm ẩn (mũi tên ^ cạnh đồng hồ). Bấm vào mũi tên rồi kéo icon số ngày âm ra thanh tác vụ để lúc nào cũng thấy.
+Sự kiện lưu ở `%APPDATA%\VN_LichAm\su_kien.txt`. Gỡ cài đặt bằng `Go cai dat.cmd`, danh sách sự kiện vẫn được giữ lại.
 
-Sự kiện lưu ở `%APPDATA%\VN_LichAm\su_kien.txt`. Chép file này sang máy mới là có lại danh sách. Gỡ cài đặt bằng `Go cai dat.cmd`, danh sách sự kiện vẫn được giữ lại.
+## Hỏi đáp
+
+**Windows báo "Windows protected your PC" khi cài?**
+Chương trình chưa mua chữ ký số nên SmartScreen cảnh báo. Bấm "More info" rồi "Run anyway".
+
+**Không thấy icon số ngày âm cạnh đồng hồ?**
+Windows 11 thường giấu icon mới vào nhóm ẩn, là mũi tên ^ cạnh đồng hồ. Bấm vào mũi tên rồi kéo icon số ngày âm ra thanh tác vụ để lúc nào cũng thấy.
+
+**Đổi máy có mất danh sách ngày giỗ không?**
+Không mất nếu bạn chép file `%APPDATA%\VN_LichAm\su_kien.txt` sang máy mới.
 
 ## Build từ mã nguồn
 
 Chạy `build.ps1` để biên dịch `VN_LichAm.exe` bằng trình biên dịch C# có sẵn trong Windows (.NET Framework 4). `dong_goi.ps1` biên dịch rồi đóng gói thành file zip kèm các file trong `dong_goi\`. Kiểm thử phần tính âm lịch nằm trong `tests\`.
+
+| Thư mục | Nội dung |
+|---|---|
+| `src\LunarCore.cs` | Tính âm lịch, can chi, đổi ngày âm dương |
+| `src\Almanac.cs` | Ngày hoàng đạo, hắc đạo, giờ hoàng đạo, 24 tiết khí |
+| `src\Holidays.cs` | Ngày lễ dương lịch và âm lịch |
+| `src\Events.cs`, `src\EventsForm.cs` | Sự kiện của người dùng và nhắc ngày |
+| `src\CalendarForm.cs`, `src\ConvertForm.cs`, `src\Theme.cs` | Giao diện lịch, đổi ngày, màu theo Windows |
+| `src\ClockHook.cs`, `src\TrayApp.cs` | Bắt cú bấm vào đồng hồ, icon ở khay hệ thống |
+| `tests\` | Kiểm thử phần tính âm lịch |
+| `docs\` | Ảnh chụp giao diện cho trang này |
+
+## Giấy phép
+
+Lịch âm Việt Nam phát hành theo giấy phép [MIT](LICENSE). Bạn được dùng, sửa và chia sẻ lại mã nguồn, kể cả cho việc thương mại, miễn là giữ lại dòng ghi tên tác giả và nội dung giấy phép.
