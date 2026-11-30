@@ -25,6 +25,10 @@ Lịch âm thay cho khay lịch của Windows 10 và Windows 11. Bấm vào đ�
 **Đổi ngày**
 - Đổi ngày âm sang dương và ngược lại, có chọn tháng nhuận.
 
+**Tự báo bản mới**
+- Mỗi ngày chương trình hỏi GitHub một lần. Có bản mới thì hiện thông báo cạnh đồng hồ, bấm vào là tải và cài, sự kiện và cài đặt giữ nguyên.
+- Muốn kiểm tra ngay thì bấm chuột phải vào icon số ngày âm, chọn "Kiểm tra bản mới". Không muốn được báo thì bỏ dấu ở "Tự báo bản mới".
+
 Âm lịch tính theo thuật toán thiên văn của Hồ Ngọc Đức, múi giờ Việt Nam. Ngày hoàng đạo tính theo tháng âm lịch như phần lớn lịch vạn niên. Với việc lớn như khởi công, động thổ, bạn nên đối chiếu thêm với người xem ngày.
 
 ## Cài đặt
@@ -35,6 +39,8 @@ Lịch âm thay cho khay lịch của Windows 10 và Windows 11. Bấm vào đ�
 Chương trình được chép vào `%LOCALAPPDATA%\Programs\VN_LichAm`, có lối tắt trong menu Start và tự chạy khi mở máy. Không cần cài thêm .NET.
 
 Sự kiện lưu ở `%APPDATA%\VN_LichAm\su_kien.txt`. Gỡ cài đặt bằng `Go cai dat.cmd`, danh sách sự kiện vẫn được giữ lại.
+
+Từ bản 1.3, chương trình tự báo và tự cập nhật. Máy đang dùng bản 1.2 trở về trước thì tải zip bản mới cài đè một lần theo hai bước trên, sau đó không phải cài tay nữa.
 
 ## Hỏi đáp
 
@@ -49,7 +55,7 @@ Không mất nếu bạn chép file `%APPDATA%\VN_LichAm\su_kien.txt` sang máy 
 
 ## Build từ mã nguồn
 
-Chạy `build.ps1` để biên dịch `VN_LichAm.exe` bằng trình biên dịch C# có sẵn trong Windows (.NET Framework 4). `dong_goi.ps1` biên dịch rồi đóng gói thành file zip kèm các file trong `dong_goi\`. Kiểm thử phần tính âm lịch nằm trong `tests\`.
+Chạy `build.ps1` để biên dịch `VN_LichAm.exe` bằng trình biên dịch C# có sẵn trong Windows (.NET Framework 4). `dong_goi.ps1` biên dịch rồi đóng gói thành file zip kèm các file trong `dong_goi\`. Mỗi bản phát hành trên GitHub phải kèm cả file zip và file `VN_LichAm.exe`, vì phần tự cập nhật tải file exe. Kiểm thử nằm trong `tests\`.
 
 | Thư mục | Nội dung |
 |---|---|
@@ -59,7 +65,8 @@ Chạy `build.ps1` để biên dịch `VN_LichAm.exe` bằng trình biên dịch
 | `src\Events.cs`, `src\EventsForm.cs` | Sự kiện của người dùng và nhắc ngày |
 | `src\CalendarForm.cs`, `src\ConvertForm.cs`, `src\Theme.cs` | Giao diện lịch, đổi ngày, màu theo Windows |
 | `src\ClockHook.cs`, `src\TrayApp.cs` | Bắt cú bấm vào đồng hồ, icon ở khay hệ thống |
-| `tests\` | Kiểm thử phần tính âm lịch |
+| `src\Updater.cs` | Hỏi GitHub bản mới, tải `VN_LichAm.exe` và thay file đang chạy |
+| `tests\` | Kiểm thử phần tính âm lịch và phần cập nhật |
 | `docs\` | Ảnh chụp giao diện cho trang này |
 
 ## Giấy phép

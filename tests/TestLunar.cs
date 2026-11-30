@@ -25,6 +25,35 @@ static class TestLunar
         if (!ok) fail++;
     }
 
+    static void Ok(bool ok, string ten)
+    {
+        Console.WriteLine((ok ? "OK   " : "SAI  ") + ten);
+        if (!ok) fail++;
+    }
+
+    // Đọc thông tin bản phát hành trên GitHub và đổi file khi cập nhật
+    static void CheckUpdater()
+    {
+        string json = "{\"tag_name\": \"v1.3\", \"assets\": [{\"browser_download_url\": \"https://github.com/Hodo1310/LichAm/releases/download/v1.3/VN_LichAm_1.3.zip\"}," +
+                      "{\"browser_download_url\": \"https://github.com/Hodo1310/LichAm/releases/download/v1.3/VN_LichAm.exe\"}]}";
+        string err;
+        UpdateInfo u = Updater.Parse(json, new Version("1.2.0.0"), out err);
+        Ok(u != null && u.Version == new Version(1, 3, 0, 0) && u.DownloadUrl.EndsWith("/v1.3/VN_LichAm.exe"), "Cập nhật: 1.2 thấy bản 1.3 và đúng file exe");
+        Ok(Updater.Parse(json, new Version("1.3.0.0"), out err) == null && err == null, "Cập nhật: đang 1.3 thì không báo");
+        Ok(Updater.Parse(json, new Version("1.10.0.0"), out err) == null, "Cập nhật: 1.10 mới hơn 1.3");
+        string chiZip = "{\"tag_name\": \"v1.4\", \"browser_download_url\": \"https://x/VN_LichAm_1.4.zip\"}";
+        Ok(Updater.Parse(chiZip, new Version("1.3.0.0"), out err) == null && err != null, "Cập nhật: bản mới chỉ có zip thì báo tải tay");
+
+        string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "LichAm_TestSwap");
+        if (System.IO.Directory.Exists(dir)) System.IO.Directory.Delete(dir, true);
+        System.IO.Directory.CreateDirectory(dir);
+        string exe = System.IO.Path.Combine(dir, "VN_LichAm.exe"), moi = System.IO.Path.Combine(dir, "VN_LichAm.new"), cu = System.IO.Path.Combine(dir, "VN_LichAm.old");
+        System.IO.File.WriteAllText(exe, "cu"); System.IO.File.WriteAllText(moi, "moi"); System.IO.File.WriteAllText(cu, "rat cu");
+        Updater.Swap(exe, moi, cu);
+        Ok(System.IO.File.ReadAllText(exe) == "moi" && System.IO.File.ReadAllText(cu) == "cu" && !System.IO.File.Exists(moi), "Cập nhật: đổi file mới vào chỗ cũ");
+        System.IO.Directory.Delete(dir, true);
+    }
+
     static int Main()
     {
         Check(29, 1, 2025, 1, 1, 2025, false);   // Tết Ất Tỵ
@@ -90,6 +119,7 @@ static class TestLunar
         }
         Console.WriteLine("Kiểm tra vòng 1900-2099: " + (bad == 0 ? "OK" : bad + " ngày lệch"));
         if (bad > 0) fail++;
+        CheckUpdater();
         Console.WriteLine(fail == 0 ? "TẤT CẢ ĐÚNG" : "CÓ " + fail + " LỖI");
         return fail;
     }

@@ -94,7 +94,10 @@ namespace LichAm
         ConvertForm conv;
         readonly ClockHook hook;
         readonly System.Windows.Forms.Timer timer;
-        readonly ToolStripMenuItem miReplace, miAuto;
+        readonly ToolStripMenuItem miReplace, miAuto, miUpdate;
+        readonly System.Windows.Forms.Timer updateTimer = new System.Windows.Forms.Timer();
+        UpdateInfo pendingUpdate;
+        bool balloonIsUpdate;
         DateTime iconDate = DateTime.MinValue;
         Icon curIcon;
         int promoteTries;
@@ -130,7 +133,16 @@ namespace LichAm
                 catch (Exception ex) { MessageBox.Show("Không ghi được cấu hình khởi động: " + ex.Message, "Lịch âm", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
             };
             menu.Items.Add(miAuto);
+            miUpdate = new ToolStripMenuItem("Tự báo bản mới");
+            miUpdate.Checked = Settings.Get("AutoUpdate", 1) == 1;
+            miUpdate.Click += delegate
+            {
+                miUpdate.Checked = !miUpdate.Checked;
+                Settings.Set("AutoUpdate", miUpdate.Checked ? 1 : 0);
+            };
+            menu.Items.Add(miUpdate);
             menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add("Kiểm tra bản mới", null, delegate { CheckUpdate(true); });
             menu.Items.Add("Giới thiệu", null, delegate { About(); });
             menu.Items.Add("Thoát", null, delegate { Quit(); });
 
@@ -146,7 +158,11 @@ namespace LichAm
             hook.ClockClicked += delegate(Rectangle r) { cal.BeginInvoke((Action)delegate { Toggle(r, true); }); };
             hook.OutsideClick += delegate { cal.BeginInvoke((Action)delegate { if (!cal.MenuOpen) cal.HidePopup(); }); };
             EventStore.Changed += delegate { Settings.Set("LastNotify", 0); cal.BeginInvoke((Action)CheckReminders); };
-            tray.BalloonTipClicked +=delegate { if (balloonDate.HasValue) cal.ShowDate(balloonDate.Value); };
+            tray.BalloonTipClicked += delegate
+            {
+                if (balloonIsUpdate) AskUpdate();
+                else if (balloonDate.HasValue) cal.ShowDate(balloonDate.Value);
+            };
             hook.Start();
 
             timer = new System.Windows.Forms.Timer();
@@ -157,6 +173,10 @@ namespace LichAm
             first.Interval = 3000;
             first.Tick += delegate { first.Stop(); first.Dispose(); TryPromote(); CheckReminders(); };
             first.Start();
+            // Hỏi GitHub bản mới: lần đầu sau 1 phút (mạng đã sẵn sàng), sau đó mỗi ngày một lần
+            updateTimer.Interval = 60000;
+            updateTimer.Tick += delegate { updateTimer.Interval = 24 * 3600 * 1000; CheckUpdate(false); };
+            updateTimer.Start();
             SystemEvents.UserPreferenceChanged += delegate { cal.BeginInvoke((Action)delegate { UpdateIcon(true); }); };
             SystemEvents.DisplaySettingsChanged += delegate { hook.Rescan(); };
 
@@ -203,7 +223,62 @@ namespace LichAm
             string text = sb.ToString().TrimEnd();
             if (text.Length > 250) text = text.Substring(0, 247) + "...";
             balloonDate = up[0].Value;
+            balloonIsUpdate = false;
             tray.ShowBalloonTip(15000, up.Count == 1 ? "Nhắc sự kiện" : "Nhắc " + up.Count + " sự kiện", text, ToolTipIcon.Info);
+        }
+
+        // ---------- Cập nhật từ GitHub ----------
+        /// manual: người dùng bấm "Kiểm tra bản mới" (báo cả khi đang là bản mới nhất hoặc lỗi mạng).
+        void CheckUpdate(bool manual)
+        {
+            if (!manual && !miUpdate.Checked) return;
+            Thread th = new Thread(delegate()
+            {
+                string err;
+                UpdateInfo info = Updater.CheckNewer(out err);
+                try
+                {
+                    cal.BeginInvoke((Action)delegate
+                    {
+                        pendingUpdate = info;
+                        if (info != null)
+                        {
+                            if (manual) AskUpdate();
+                            else
+                            {
+                                balloonIsUpdate = true;
+                                tray.ShowBalloonTip(15000, "Có Lịch âm " + Ver(info.Version) + " mới", "Bấm vào đây để cập nhật.", ToolTipIcon.Info);
+                            }
+                        }
+                        else if (manual)
+                            MessageBox.Show(err != null ? "Không kiểm tra được: " + err : "Bạn đang dùng bản mới nhất (" + Ver(Updater.Current) + ").",
+                                "Lịch âm", MessageBoxButtons.OK, err != null ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
+                    });
+                }
+                catch { }
+            });
+            th.IsBackground = true;
+            th.Start();
+        }
+
+        static string Ver(Version v) { return v.Build > 0 ? v.ToString(3) : v.ToString(2); }
+
+        void AskUpdate()
+        {
+            if (pendingUpdate == null) return;
+            if (MessageBox.Show("Cập nhật Lịch âm từ bản " + Ver(Updater.Current) + " lên bản " + Ver(pendingUpdate.Version) + "?\n\n" +
+                    "Lịch âm sẽ tải bản mới từ GitHub rồi tự khởi động lại. Sự kiện và cài đặt của bạn giữ nguyên.",
+                    "Lịch âm", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            try
+            {
+                Updater.DownloadAndSwap(pendingUpdate, true);
+                Quit();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Không cập nhật được: " + ex.Message + "\n\nCó thể tải tay ở trang " + Updater.ReleasesPage,
+                    "Lịch âm", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         void TryPromote()
@@ -303,6 +378,7 @@ namespace LichAm
         {
             hook.Dispose();
             timer.Stop();
+            updateTimer.Stop();
             tray.Visible = false;
             tray.Dispose();
             ExitThread();
@@ -317,12 +393,20 @@ namespace LichAm
             bool created;
             Mutex mutex = new Mutex(true, @"Local\VN_LichAm_SingleInstance", out created);
             EventWaitHandle show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\VN_LichAm_Show");
+            // --cho: bản mới vừa cập nhật, chờ bản cũ thoát rồi mới chạy
+            if (!created && Array.IndexOf(args, "--cho") >= 0)
+            {
+                try { created = mutex.WaitOne(20000); }
+                catch (AbandonedMutexException) { created = true; }
+            }
             if (!created) { show.Set(); return; }
+            Updater.CleanUp();
 
             bool auto = Array.IndexOf(args, "--auto") >= 0;
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new TrayApp(show, !auto));
+            try { mutex.ReleaseMutex(); } catch { }   // để bản mới (đang chờ sau khi cập nhật) chạy ngay
             GC.KeepAlive(mutex);
         }
     }
