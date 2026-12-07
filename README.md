@@ -67,6 +67,7 @@ Chạy `build.ps1` để biên dịch `VN_LichAm.exe` bằng trình biên dịch
 | `src\ClockHook.cs`, `src\TrayApp.cs` | Bắt cú bấm vào đồng hồ, icon ở khay hệ thống |
 | `src\Updater.cs` | Hỏi GitHub bản mới, tải `VN_LichAm.exe` và thay file đang chạy |
 | `tests\` | Kiểm thử phần tính âm lịch và phần cập nhật |
+| `tao_icon.ps1` | Vẽ icon chương trình `src\app.ico` |
 | `docs\` | Ảnh chụp giao diện cho trang này |
 
 ## Giấy phép
