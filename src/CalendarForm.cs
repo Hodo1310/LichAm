@@ -22,7 +22,7 @@ namespace LichAm
         readonly bool[] cellEvent = new bool[42];
         readonly bool[] cellGood = new bool[42];
         readonly Rectangle[] cellRect = new Rectangle[42];
-        Rectangle rCard, rPrev, rNext, rToday, rConvert, rEvents, rSettings, rMonthTitle;
+        Rectangle rCard, rPrev, rNext, rToday, rConvert, rEvents, rSettings, rMonthTitle, rUpdate;
         int pad, yInfo, ySep, yMonth, yWeek, yGrid, cellW, cellH, yLegend, yFooter;
         ContextMenuStrip cellMenu;
         DateTime menuDate;
@@ -39,6 +39,9 @@ namespace LichAm
         public event EventHandler ConvertRequested;
         public event EventHandler EventsRequested;
         public event Action<DateTime> AddEventRequested;
+        public event EventHandler UpdateRequested;
+        string updateText;          // khác null: có bản mới, chân lịch hiện dải bấm để cập nhật
+        bool layoutDirty;
 
         public CalendarForm()
         {
@@ -112,7 +115,25 @@ namespace LichAm
             rConvert = new Rectangle(pad - S(6), yFooter, S(178), S(30));
             rEvents = new Rectangle(rConvert.Right + S(2), yFooter, S(86), S(30));
             rSettings = new Rectangle(w - pad - S(84) + S(6), yFooter, S(84), S(30));
-            ClientSize = new Size(w, yFooter + S(30) + S(12));
+            int h = yFooter + S(30) + S(12);
+            rUpdate = Rectangle.Empty;
+            if (updateText != null)
+            {
+                rUpdate = new Rectangle(pad - S(6), h - S(4), w - 2 * pad + S(12), S(34));
+                h = rUpdate.Bottom + S(12);
+            }
+            ClientSize = new Size(w, h);
+            layoutDirty = false;
+        }
+
+        /// Báo có bản mới (text là số bản, ví dụ "1.5") hoặc null để ẩn dải cập nhật.
+        public void SetUpdate(string text)
+        {
+            if (text == updateText) return;
+            updateText = text;
+            if (Visible) layoutDirty = true;   // đang mở thì đổi cỡ ở lần mở sau
+            else BuildLayout();
+            Invalidate();
         }
 
         protected override CreateParams CreateParams
@@ -204,6 +225,7 @@ namespace LichAm
 
         void Place(Rectangle anchor)
         {
+            if (layoutDirty) BuildLayout();
             Point p = anchor.IsEmpty ? Cursor.Position : new Point(anchor.Left + anchor.Width / 2, anchor.Top + anchor.Height / 2);
             Screen scr = Screen.FromPoint(p);
             Rectangle wa = scr.WorkingArea, b = scr.Bounds;
@@ -390,6 +412,15 @@ namespace LichAm
             DrawLink(g, rConvert, "", "Đổi ngày âm ↔ dương", "convert", th.Accent, TextFormatFlags.Left);
             DrawLink(g, rEvents, "", "Sự kiện...", "events", th.Accent, TextFormatFlags.Left);
             DrawLink(g, rSettings, "", "Cài đặt giờ", "settings", th.SubText, TextFormatFlags.Right);
+
+            // Dải cập nhật: chỉ hiện khi có bản mới
+            if (!rUpdate.IsEmpty)
+            {
+                FillRound(g, rUpdate, S(6), hover == "update" ? Blend(th.Accent, th.AccentText, 0.15) : th.Accent);
+                Rectangle tr = Rectangle.Inflate(rUpdate, -S(12), 0);
+                DrawText(g, "Có Lịch âm " + updateText + " mới", fSmall, tr, th.AccentText, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                DrawText(g, "Cập nhật ngay  ›", fLunar, tr, th.AccentText, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+            }
         }
 
         int DrawLegend(Graphics g, int x, Color c, string s, bool line)
@@ -439,6 +470,7 @@ namespace LichAm
             if (rConvert.Contains(p)) return "convert";
             if (rEvents.Contains(p)) return "events";
             if (rSettings.Contains(p)) return "settings";
+            if (rUpdate.Contains(p)) return "update";
             return "";
         }
 
@@ -475,6 +507,7 @@ namespace LichAm
             if (e.Button != MouseButtons.Left) return;
             string h = HitButton(e.Location);
             if (h == "events") { HidePopup(); if (EventsRequested != null) EventsRequested(this, EventArgs.Empty); return; }
+            if (h == "update") { HidePopup(); if (UpdateRequested != null) UpdateRequested(this, EventArgs.Empty); return; }
             if (h == "prev") SetView(viewMonth.AddMonths(-1), selected);
             else if (h == "next") SetView(viewMonth.AddMonths(1), selected);
             else if (h == "today") { today = DateTime.Today; SetView(today, today); }

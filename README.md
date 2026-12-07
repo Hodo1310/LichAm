@@ -26,7 +26,7 @@ Lịch âm thay cho khay lịch của Windows 10 và Windows 11. Bấm vào đ�
 - Đổi ngày âm sang dương và ngược lại, có chọn tháng nhuận.
 
 **Tự báo bản mới**
-- Mỗi ngày chương trình hỏi GitHub một lần. Có bản mới thì hiện thông báo cạnh đồng hồ, bấm vào là tải và cài, sự kiện và cài đặt giữ nguyên.
+- Mỗi ngày chương trình hỏi GitHub một lần. Có bản mới thì hiện thông báo cạnh đồng hồ, chân lịch có thêm nút "Cập nhật ngay" và menu chuột phải có dòng "Cập nhật lên bản ...". Nút ở lại đến khi cập nhật xong. Bấm vào là tải và cài, sự kiện và cài đặt giữ nguyên.
 - Muốn kiểm tra ngay thì bấm chuột phải vào icon số ngày âm, chọn "Kiểm tra bản mới". Không muốn được báo thì bỏ dấu ở "Tự báo bản mới".
 
 Âm lịch tính theo thuật toán thiên văn của Hồ Ngọc Đức, múi giờ Việt Nam. Ngày hoàng đạo tính theo tháng âm lịch như phần lớn lịch vạn niên. Với việc lớn như khởi công, động thổ, bạn nên đối chiếu thêm với người xem ngày.

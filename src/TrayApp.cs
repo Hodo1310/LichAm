@@ -94,7 +94,8 @@ namespace LichAm
         ConvertForm conv;
         readonly ClockHook hook;
         readonly System.Windows.Forms.Timer timer;
-        readonly ToolStripMenuItem miReplace, miAuto, miUpdate;
+        readonly ToolStripMenuItem miReplace, miAuto, miUpdate, miDoUpdate;
+        readonly ToolStripSeparator sepDoUpdate;
         readonly System.Windows.Forms.Timer updateTimer = new System.Windows.Forms.Timer();
         UpdateInfo pendingUpdate;
         bool balloonIsUpdate;
@@ -109,9 +110,20 @@ namespace LichAm
             cal.ConvertRequested += delegate { OpenConverter(cal.Selected); };
             cal.EventsRequested += delegate { OpenEvents(); };
             cal.AddEventRequested += delegate(DateTime d) { EventsForm.Add(d); };
+            cal.UpdateRequested += delegate { AskUpdate(); };
 
             ContextMenuStrip menu = new ContextMenuStrip();
             menu.Font = new Font("Segoe UI", 9.5f);
+            // Có bản mới thì đầu menu hiện dòng cập nhật, ở lại đến khi cập nhật xong
+            miDoUpdate = new ToolStripMenuItem("Cập nhật");
+            miDoUpdate.Font = new Font("Segoe UI Semibold", 9.5f);
+            miDoUpdate.ForeColor = Color.FromArgb(0, 103, 192);
+            miDoUpdate.Visible = false;
+            miDoUpdate.Click += delegate { AskUpdate(); };
+            menu.Items.Add(miDoUpdate);
+            sepDoUpdate = new ToolStripSeparator();
+            sepDoUpdate.Visible = false;
+            menu.Items.Add(sepDoUpdate);
             menu.Items.Add("Mở lịch", null, delegate { cal.ShowNear(Rectangle.Empty); }).Font = new Font("Segoe UI Semibold", 9.5f);
             menu.Items.Add("Đổi ngày âm ↔ dương...", null, delegate { OpenConverter(DateTime.Today); });
             menu.Items.Add("Sự kiện của tôi...", null, delegate { OpenEvents(); });
@@ -236,11 +248,13 @@ namespace LichAm
             {
                 string err;
                 UpdateInfo info = Updater.CheckNewer(out err);
+                Log.W("CheckUpdate: " + (info != null ? "co ban " + info.Version : "khong co") + (err != null ? ", loi: " + err : ""));
                 try
                 {
                     cal.BeginInvoke((Action)delegate
                     {
-                        pendingUpdate = info;
+                        // Lỗi mạng thì giữ nguyên trạng thái cũ, không ẩn nút cập nhật đang hiện
+                        if (info != null || err == null) ShowPending(info);
                         if (info != null)
                         {
                             if (manual) AskUpdate();
@@ -259,6 +273,16 @@ namespace LichAm
             });
             th.IsBackground = true;
             th.Start();
+        }
+
+        // Hiện hoặc ẩn nút cập nhật ở chân lịch và đầu menu chuột phải.
+        void ShowPending(UpdateInfo info)
+        {
+            pendingUpdate = info;
+            string v = info != null ? Ver(info.Version) : null;
+            cal.SetUpdate(v);
+            miDoUpdate.Text = v != null ? "Cập nhật lên bản " + v : "Cập nhật";
+            miDoUpdate.Visible = sepDoUpdate.Visible = v != null;
         }
 
         static string Ver(Version v) { return v.Build > 0 ? v.ToString(3) : v.ToString(2); }
