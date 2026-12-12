@@ -1,6 +1,8 @@
 // Bắt cú bấm chuột trái vào đồng hồ taskbar để mở lịch âm thay cho khay lịch của Windows.
 // Vị trí đồng hồ được dò định kỳ ở luồng nền: Windows 10 dùng cửa sổ TrayClockWClass/ClockButton,
 // Windows 11 dùng UI Automation (nút SystemTray.OmniButton trong Shell_TrayWnd).
+// Lúc bấm, chương trình xem lại taskbar có đang hiện thật không: xem video toàn màn hình hay taskbar
+// tự ẩn thì chỗ đồng hồ là của cửa sổ khác (ví dụ nút cài đặt YouTube), cú bấm phải để nguyên cho cửa sổ đó.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -27,14 +29,20 @@ namespace LichAm
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder sb, int max);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int index);
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
 
         const int WH_MOUSE_LL = 14;
+        const int GWL_EXSTYLE = -20, WS_EX_TOPMOST = 0x8;
         const int WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202, WM_RBUTTONDOWN = 0x204, WM_MBUTTONDOWN = 0x207;
 
         readonly LowLevelMouseProc proc;
         IntPtr hook = IntPtr.Zero;
-        volatile Rectangle[] clocks = new Rectangle[0];
+        // Mỗi đồng hồ đi kèm cửa sổ taskbar chứa nó, để lúc bấm xem lại taskbar đó có đang hiện không.
+        class Clock { public Rectangle Rect; public IntPtr Tray; }
+        volatile Clock[] clocks = new Clock[0];
         volatile bool running = true;
         bool swallowUp;
         Thread scanner;
@@ -92,9 +100,34 @@ namespace LichAm
 
         public Rectangle ClockAt(Point p)
         {
-            Rectangle[] c = clocks;
-            for (int i = 0; i < c.Length; i++) if (c[i].Contains(p)) return c[i];
+            Clock[] c = clocks;
+            for (int i = 0; i < c.Length; i++)
+                if (c[i].Rect.Contains(p) && TrayShownAt(c[i].Tray, p)) return c[i].Rect;
             return Rectangle.Empty;
+        }
+
+        // Chỉ dùng các hàm đọc thông tin cửa sổ, không gửi tin nhắn sang tiến trình khác,
+        // để phần bắt chuột luôn trả lời Windows ngay.
+        static bool TrayShownAt(IntPtr tray, Point p)
+        {
+            // Taskbar tự ẩn đã trượt ra ngoài màn hình: vị trí đồng hồ dò lúc trước không còn đúng.
+            RECT tr;
+            if (tray == IntPtr.Zero || !GetWindowRect(tray, out tr) || !Rectangle.FromLTRB(tr.L, tr.T, tr.R, tr.B).Contains(p)) return false;
+
+            // Cửa sổ toàn màn hình (YouTube, phim, trò chơi) đang che taskbar.
+            IntPtr fg = GetForegroundWindow();
+            if (fg == IntPtr.Zero || fg == tray) return true;
+            string c = ClassOf(fg);
+            if (c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd" || c == "Progman" || c == "WorkerW") return true;
+            RECT fr;
+            if (!GetWindowRect(fg, out fr)) return true;
+            Rectangle mon = System.Windows.Forms.Screen.FromPoint(p).Bounds;
+            bool coversMonitor = fr.L <= mon.Left && fr.T <= mon.Top && fr.R >= mon.Right && fr.B >= mon.Bottom;
+            if (!coversMonitor) return true;
+            // Cửa sổ phóng to khi taskbar tự ẩn cũng phủ cả màn hình, nhưng taskbar vẫn nổi lên trên khi rê chuột xuống.
+            // Cửa sổ toàn màn hình thì không ở trạng thái phóng to, và Windows hạ taskbar xuống dưới nó.
+            bool trayOnTop = (GetWindowLong(tray, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+            return IsZoomed(fg) && trayOnTop;
         }
 
         IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam)
@@ -158,21 +191,23 @@ namespace LichAm
             return r;
         }
 
-        static Rectangle[] FindClocks()
+        static Clock[] FindClocks()
         {
-            List<Rectangle> found = new List<Rectangle>();
+            List<Clock> found = new List<Clock>();
             List<IntPtr> trays = TrayWindows();
 
             // Windows 10: đồng hồ là cửa sổ con thật.
             foreach (IntPtr tray in trays)
             {
+                IntPtr owner = tray;
                 EnumChildWindows(tray, delegate(IntPtr h, IntPtr lp)
                 {
                     string c = ClassOf(h);
                     if ((c == "TrayClockWClass" || c == "ClockButton") && IsWindowVisible(h))
                     {
                         RECT rc;
-                        if (GetWindowRect(h, out rc) && rc.R > rc.L) found.Add(Rectangle.FromLTRB(rc.L, rc.T, rc.R, rc.B));
+                        if (GetWindowRect(h, out rc) && rc.R > rc.L)
+                            found.Add(new Clock { Rect = Rectangle.FromLTRB(rc.L, rc.T, rc.R, rc.B), Tray = owner });
                     }
                     return true;
                 }, IntPtr.Zero);
@@ -195,8 +230,8 @@ namespace LichAm
                     if (timeRx.IsMatch(b.Current.Name ?? "")) timed = r;
                     if (best.IsEmpty || r.Right > best.Right) best = r;
                 }
-                if (!timed.IsEmpty) found.Add(timed);
-                else if (!best.IsEmpty) found.Add(best);
+                if (!timed.IsEmpty) found.Add(new Clock { Rect = timed, Tray = tray });
+                else if (!best.IsEmpty) found.Add(new Clock { Rect = best, Tray = tray });
             }
             return found.ToArray();
         }
