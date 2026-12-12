@@ -1,8 +1,9 @@
 // Bắt cú bấm chuột trái vào đồng hồ taskbar để mở lịch âm thay cho khay lịch của Windows.
 // Vị trí đồng hồ được dò định kỳ ở luồng nền: Windows 10 dùng cửa sổ TrayClockWClass/ClockButton,
 // Windows 11 dùng UI Automation (nút SystemTray.OmniButton trong Shell_TrayWnd).
-// Lúc bấm, chương trình xem lại taskbar có đang hiện thật không: xem video toàn màn hình hay taskbar
-// tự ẩn thì chỗ đồng hồ là của cửa sổ khác (ví dụ nút cài đặt YouTube), cú bấm phải để nguyên cho cửa sổ đó.
+// Lúc bấm, chương trình xem lại cửa sổ nằm trên cùng ở điểm bấm có đúng là taskbar không: xem video toàn
+// màn hình, trình chiếu, chơi game, cửa sổ video nhỏ nổi trên cùng hay taskbar tự ẩn thì chỗ đồng hồ là của
+// cửa sổ khác (ví dụ nút cài đặt YouTube), cú bấm phải để nguyên cho cửa sổ đó.
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -29,13 +30,14 @@ namespace LichAm
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder sb, int max);
         [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
-        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
-        [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
-        [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int index);
+        [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
+        [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr h, uint flags);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, IntPtr pid);
         [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
+        [StructLayout(LayoutKind.Sequential)] struct POINT { public int X, Y; }
 
         const int WH_MOUSE_LL = 14;
-        const int GWL_EXSTYLE = -20, WS_EX_TOPMOST = 0x8;
+        const uint GA_ROOT = 2;
         const int WM_LBUTTONDOWN = 0x201, WM_LBUTTONUP = 0x202, WM_RBUTTONDOWN = 0x204, WM_MBUTTONDOWN = 0x207;
 
         readonly LowLevelMouseProc proc;
@@ -106,28 +108,25 @@ namespace LichAm
             return Rectangle.Empty;
         }
 
-        // Chỉ dùng các hàm đọc thông tin cửa sổ, không gửi tin nhắn sang tiến trình khác,
-        // để phần bắt chuột luôn trả lời Windows ngay.
+        // Luồng bắt chuột không có cửa sổ nào, nên WindowFromPoint không gửi tin nhắn sang tiến trình khác
+        // (Windows chỉ hỏi WM_NCHITTEST các cửa sổ cùng luồng), phần bắt chuột vẫn trả lời Windows ngay.
         static bool TrayShownAt(IntPtr tray, Point p)
         {
             // Taskbar tự ẩn đã trượt ra ngoài màn hình: vị trí đồng hồ dò lúc trước không còn đúng.
             RECT tr;
             if (tray == IntPtr.Zero || !GetWindowRect(tray, out tr) || !Rectangle.FromLTRB(tr.L, tr.T, tr.R, tr.B).Contains(p)) return false;
 
-            // Cửa sổ toàn màn hình (YouTube, phim, trò chơi) đang che taskbar.
-            IntPtr fg = GetForegroundWindow();
-            if (fg == IntPtr.Zero || fg == tray) return true;
-            string c = ClassOf(fg);
-            if (c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd" || c == "Progman" || c == "WorkerW") return true;
-            RECT fr;
-            if (!GetWindowRect(fg, out fr)) return true;
-            Rectangle mon = System.Windows.Forms.Screen.FromPoint(p).Bounds;
-            bool coversMonitor = fr.L <= mon.Left && fr.T <= mon.Top && fr.R >= mon.Right && fr.B >= mon.Bottom;
-            if (!coversMonitor) return true;
-            // Cửa sổ phóng to khi taskbar tự ẩn cũng phủ cả màn hình, nhưng taskbar vẫn nổi lên trên khi rê chuột xuống.
-            // Cửa sổ toàn màn hình thì không ở trạng thái phóng to, và Windows hạ taskbar xuống dưới nó.
-            bool trayOnTop = (GetWindowLong(tray, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
-            return IsZoomed(fg) && trayOnTop;
+            // Cửa sổ khác đang nằm trên taskbar ở điểm bấm: video toàn màn hình, trình chiếu, game, cửa sổ nổi.
+            POINT pt; pt.X = p.X; pt.Y = p.Y;
+            IntPtr top = WindowFromPoint(pt);
+            if (top == IntPtr.Zero) return false;
+            IntPtr root = GetAncestor(top, GA_ROOT);
+            if (root == IntPtr.Zero) root = top;
+            if (root == tray) return true;
+            // Taskbar Windows 11 có thể vẽ một phần bằng cửa sổ phụ, cửa sổ đó chạy cùng luồng với taskbar.
+            if (GetWindowThreadProcessId(root, IntPtr.Zero) == GetWindowThreadProcessId(tray, IntPtr.Zero)) return true;
+            Log.W("Hook: dong ho dang bi che boi " + ClassOf(root));
+            return false;
         }
 
         IntPtr HookProc(int nCode, IntPtr wParam, IntPtr lParam)
