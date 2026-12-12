@@ -11,7 +11,8 @@ Lịch âm thay cho khay lịch của Windows 10 và Windows 11. Bấm vào đ�
 ## Tính năng
 
 **Xem lịch**
-- Icon số ngày âm nằm cạnh đồng hồ. Bấm vào đồng hồ hoặc icon là mở lịch.
+- Icon số ngày âm nằm cạnh đồng hồ. Bấm vào đồng hồ hoặc icon là mở lịch, hoặc bấm phím Win+Alt+L.
+- Đang xem video toàn màn hình, trình chiếu hay chơi game thì bấm vào góc đồng hồ không mở lịch, nút của chương trình đó vẫn bấm được bình thường.
 - Phần đầu lịch hiện ngày âm, can chi, ngày hoàng đạo hoặc hắc đạo, tiết khí và giờ tốt.
 - Dưới đó là tối đa 3 dòng: ngày lễ và sự kiện của ngày đang chọn, ngày lễ hoặc sự kiện gần nhất trong 45 ngày tới, số ngày còn lại đến Tết.
 - Ô ngày có gạch xanh lá là ngày hoàng đạo, chấm cam là ngày lễ, chấm xanh dương là sự kiện bạn tự thêm.
@@ -22,6 +23,8 @@ Lịch âm thay cho khay lịch của Windows 10 và Windows 11. Bấm vào đ�
 - Bấm chuột phải vào một ngày trên lịch để thêm sự kiện. Ngày giỗ nên để theo âm lịch.
 - Sự kiện lặp lại hằng năm. Mỗi ngày chương trình nhắc một lần các sự kiện sắp tới, nhắc trước bao nhiêu ngày thì bạn tự chọn.
 - Giỗ rơi vào tháng nhuận thì tính vào tháng thường. Giỗ ngày 30 mà năm đó tháng thiếu thì tính vào ngày 29.
+- Nhắc trước một ngày và đúng ngày mùng 1, ngày rằm. Không cần thì bỏ dấu ở "Nhắc trước mùng 1 và rằm" trong menu chuột phải.
+- Bấm "Xuất ra lịch..." trong hộp Sự kiện để lưu file `.ics`, nhập vào Google Calendar (Cài đặt > Nhập và xuất) thì điện thoại cũng hiện và nhắc. Ngày âm lịch được tính sẵn 10 năm.
 
 **Đổi ngày**
 - Đổi ngày âm sang dương và ngược lại, có chọn tháng nhuận.
@@ -56,7 +59,7 @@ Không mất nếu bạn chép file `%APPDATA%\VN_LichAm\su_kien.txt` sang máy 
 
 ## Build từ mã nguồn
 
-Chạy `build.ps1` để biên dịch `VN_LichAm.exe` bằng trình biên dịch C# có sẵn trong Windows (.NET Framework 4). `dong_goi.ps1` biên dịch rồi đóng gói thành file zip kèm các file trong `dong_goi\`. Mỗi bản phát hành trên GitHub phải kèm cả file zip và file `VN_LichAm.exe`, vì phần tự cập nhật tải file exe. Kiểm thử nằm trong `tests\`.
+Chạy `build.ps1` để biên dịch `VN_LichAm.exe` bằng trình biên dịch C# có sẵn trong Windows (.NET Framework 4). `dong_goi.ps1` biên dịch rồi đóng gói thành file zip kèm các file trong `dong_goi\`. Mỗi bản phát hành trên GitHub phải kèm cả file zip và file `VN_LichAm.exe`, vì phần tự cập nhật tải file exe. Kiểm thử nằm trong `tests\`. GitHub Actions tự biên dịch và chạy kiểm thử trên Windows mỗi lần đẩy lên nhánh `main` hoặc mở PR; đẩy thẻ `v<phiên bản>` có lời nhắn thì tự tạo bản phát hành kèm `VN_LichAm.exe` và file zip, nội dung lấy từ lời nhắn của thẻ.
 
 | Thư mục | Nội dung |
 |---|---|

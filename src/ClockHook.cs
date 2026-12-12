@@ -1,6 +1,8 @@
 // Bắt cú bấm chuột trái vào đồng hồ taskbar để mở lịch âm thay cho khay lịch của Windows.
-// Vị trí đồng hồ được dò định kỳ ở luồng nền: Windows 10 dùng cửa sổ TrayClockWClass/ClockButton,
-// Windows 11 dùng UI Automation (nút SystemTray.OmniButton trong Shell_TrayWnd).
+// Vị trí đồng hồ được dò ở luồng nền: Windows 10 dùng cửa sổ TrayClockWClass/ClockButton,
+// Windows 11 dùng UI Automation (nút SystemTray.OmniButton trong Shell_TrayWnd). Dò đầy đủ khá tốn máy nên
+// chỉ dò lại khi taskbar đổi chỗ hoặc đổi cỡ, khi đổi màn hình, khi bấm vào taskbar mà không trúng đồng hồ,
+// và 15 giây một lần cho chắc; còn lại mỗi 2 giây chỉ xem nhanh vị trí taskbar.
 // Lúc bấm, chương trình xem lại cửa sổ nằm trên cùng ở điểm bấm có đúng là taskbar không: xem video toàn
 // màn hình, trình chiếu, chơi game, cửa sổ video nhỏ nổi trên cùng hay taskbar tự ẩn thì chỗ đồng hồ là của
 // cửa sổ khác (ví dụ nút cài đặt YouTube), cú bấm phải để nguyên cho cửa sổ đó.
@@ -45,6 +47,7 @@ namespace LichAm
         // Mỗi đồng hồ đi kèm cửa sổ taskbar chứa nó, để lúc bấm xem lại taskbar đó có đang hiện không.
         class Clock { public Rectangle Rect; public IntPtr Tray; }
         volatile Clock[] clocks = new Clock[0];
+        volatile Rectangle[] trayRects = new Rectangle[0];
         volatile bool running = true;
         bool swallowUp;
         Thread scanner;
@@ -100,6 +103,12 @@ namespace LichAm
         public bool Hooked { get { return hook != IntPtr.Zero; } }
         public void Rescan() { rescan.Set(); }
 
+        /// Đồng hồ trên taskbar chính (Empty nếu chưa dò được), dùng để đặt lịch khi mở bằng phím tắt.
+        public Rectangle MainClock
+        {
+            get { Clock[] c = clocks; return c.Length > 0 ? c[0].Rect : Rectangle.Empty; }
+        }
+
         public Rectangle ClockAt(Point p)
         {
             Clock[] c = clocks;
@@ -153,6 +162,12 @@ namespace LichAm
                                 if (ClockClicked != null) ClockClicked(clock);
                                 return (IntPtr)1;   // nuốt cú bấm để Windows không mở khay lịch gốc
                             }
+                            // Bấm vào taskbar mà không trúng đồng hồ: có thể đồng hồ vừa dời chỗ, dò lại ngay.
+                            if (Enabled && msg == WM_LBUTTONDOWN)
+                            {
+                                Rectangle[] t = trayRects;
+                                for (int i = 0; i < t.Length; i++) if (t[i].Contains(p)) { rescan.Set(); break; }
+                            }
                             Rectangle pb = PopupBounds != null ? PopupBounds() : Rectangle.Empty;
                             if (!pb.IsEmpty && !pb.Contains(p) && OutsideClick != null) OutsideClick();
                         }
@@ -165,12 +180,38 @@ namespace LichAm
 
         void ScanLoop()
         {
+            string lastSig = null;
+            DateTime lastFull = DateTime.MinValue;
+            bool forced = true;
             while (running)
             {
-                try { clocks = FindClocks(); }
+                try
+                {
+                    Rectangle[] tr = TrayRects();
+                    string sig = string.Join(";", Array.ConvertAll(tr, delegate(Rectangle r) { return r.ToString(); }));
+                    double age = (DateTime.Now - lastFull).TotalSeconds;
+                    if (forced || sig != lastSig || age >= 15 || (clocks.Length == 0 && age >= 5))
+                    {
+                        clocks = FindClocks();
+                        lastFull = DateTime.Now;
+                    }
+                    trayRects = tr;
+                    lastSig = sig;
+                }
                 catch { }
-                rescan.WaitOne(2000);
+                forced = rescan.WaitOne(2000);
             }
+        }
+
+        static Rectangle[] TrayRects()
+        {
+            List<Rectangle> r = new List<Rectangle>();
+            foreach (IntPtr t in TrayWindows())
+            {
+                RECT rc;
+                if (GetWindowRect(t, out rc)) r.Add(Rectangle.FromLTRB(rc.L, rc.T, rc.R, rc.B));
+            }
+            return r.ToArray();
         }
 
         static string ClassOf(IntPtr h)

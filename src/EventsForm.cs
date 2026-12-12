@@ -197,13 +197,14 @@ namespace LichAm
             Ui.Button(this, th, "Thêm...", 508, 16, 96).Click += delegate { Add(new DateTime?()); };
             Ui.Button(this, th, "Sửa...", 508, 52, 96).Click += delegate { EditSelected(); };
             Ui.Button(this, th, "Xóa", 508, 88, 96).Click += delegate { DeleteSelected(); };
+            Ui.Button(this, th, "Xuất ra lịch...", 508, 124, 96).Click += delegate { ExportIcs(); };
             Button close = Ui.Button(this, th, "Đóng", 508, 314, 96);
             close.Click += delegate { Hide(); };
             CancelButton = close;
 
             Label note = new Label();
             note.AutoSize = false;
-            note.SetBounds(508, 132, 100, 170);
+            note.SetBounds(508, 166, 100, 140);
             note.ForeColor = th.SubText;
             note.Font = new Font("Segoe UI", 8.5f);
             note.Text = "Sự kiện lặp lại mỗi năm. Ngày giỗ nên chọn âm lịch.\n\nBấm chuột phải vào một ngày trên lịch để thêm nhanh.";
@@ -290,6 +291,38 @@ namespace LichAm
                 if (i >= 0) EventStore.All[i] = d.Result();
                 Save();
             }
+        }
+
+        // Xuất sự kiện ra file .ics để nhập vào Google Calendar, lịch điện thoại sẽ tự có theo.
+        void ExportIcs()
+        {
+            if (EventStore.All.Count == 0)
+            {
+                MessageBox.Show(this, "Chưa có sự kiện nào để xuất.", "Lịch âm", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            using (SaveFileDialog d = new SaveFileDialog())
+            {
+                d.Title = "Xuất sự kiện ra file lịch";
+                d.Filter = "File lịch (*.ics)|*.ics";
+                d.FileName = "Su kien Lich am.ics";
+                d.InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                try
+                {
+                    System.IO.File.WriteAllText(d.FileName, EventStore.ToIcs(EventStore.All, DateTime.Today, 10), new System.Text.UTF8Encoding(false));
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, "Không ghi được file: " + ex.Message, "Lịch âm", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+            }
+            MessageBox.Show(this, "Đã xuất " + EventStore.All.Count + " sự kiện, ngày âm lịch tính sẵn 10 năm tới.\n\n" +
+                "Đưa vào Google Calendar: mở calendar.google.com trên máy tính, bấm bánh răng > Cài đặt > Nhập và xuất > " +
+                "chọn file vừa lưu > Nhập. Điện thoại đăng nhập cùng tài khoản Google sẽ tự hiện và nhắc.\n\n" +
+                "Thêm hoặc sửa sự kiện thì xuất lại file. Nhập lại vào cùng một lịch không bị trùng.",
+                "Lịch âm", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         void DeleteSelected()
