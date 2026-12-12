@@ -1,6 +1,7 @@
 # Biên dịch và chạy kiểm thử trên Windows mỗi lần đẩy mã hoặc mở PR.
 # Đẩy thẻ v<phiên bản> (ví dụ v1.6) thì đóng gói và tạo bản phát hành kèm VN_LichAm.exe và file zip,
-# nội dung bản phát hành lấy từ lời nhắn của thẻ.
+# nội dung bản phát hành lấy từ lời nhắn của thẻ. Tạo bản phát hành trên trang GitHub (Releases > Draft a new release,
+# thẻ mới v<phiên bản>) cũng được: GitHub tự đóng gói rồi gắn hai file vào bản phát hành đó sau vài phút.
 name: Build
 
 on:
@@ -56,4 +57,8 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
-          gh release create "$TAG" out/VN_LichAm.exe out/VN_LichAm_*.zip --title "Lịch âm Việt Nam ${TAG#v}" --notes-from-tag --verify-tag
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" out/VN_LichAm.exe out/VN_LichAm_*.zip --clobber
+          else
+            gh release create "$TAG" out/VN_LichAm.exe out/VN_LichAm_*.zip --title "Lịch âm Việt Nam ${TAG#v}" --notes-from-tag --verify-tag
+          fi
