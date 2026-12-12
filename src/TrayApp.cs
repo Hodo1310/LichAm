@@ -1,8 +1,10 @@
 ﻿// Điểm vào chương trình: icon khay hiện ngày âm, menu, cấu hình, chạy cùng Windows.
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -85,6 +87,42 @@ namespace LichAm
         }
     }
 
+    // Cửa sổ ẩn chỉ để nhận phím tắt toàn máy.
+    class HotkeyWindow : NativeWindow, IDisposable
+    {
+        [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint mods, uint vk);
+        [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
+        const uint MOD_ALT = 1, MOD_WIN = 8, MOD_NOREPEAT = 0x4000;
+        public const string Name = "Win+Alt+L";
+        public event Action Pressed;
+
+        public HotkeyWindow()
+        {
+            CreateParams cp = new CreateParams();
+            cp.Parent = (IntPtr)(-3);   // HWND_MESSAGE: cửa sổ chỉ nhận tin nhắn, không hiện ra
+            CreateHandle(cp);
+        }
+
+        /// Bật hoặc tắt phím tắt. Trả về false nếu phím đang bị chương trình khác giữ.
+        public bool Set(bool on)
+        {
+            UnregisterHotKey(Handle, 1);
+            return !on || RegisterHotKey(Handle, 1, MOD_WIN | MOD_ALT | MOD_NOREPEAT, (uint)Keys.L);
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            if (m.Msg == 0x312 && Pressed != null) Pressed();   // WM_HOTKEY
+            base.WndProc(ref m);
+        }
+
+        public void Dispose()
+        {
+            UnregisterHotKey(Handle, 1);
+            DestroyHandle();
+        }
+    }
+
     class TrayApp : ApplicationContext
     {
         static readonly string[] ThuDai = { "Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy" };
@@ -94,7 +132,8 @@ namespace LichAm
         ConvertForm conv;
         readonly ClockHook hook;
         readonly System.Windows.Forms.Timer timer;
-        readonly ToolStripMenuItem miReplace, miAuto, miUpdate, miDoUpdate;
+        readonly ToolStripMenuItem miReplace, miAuto, miUpdate, miDoUpdate, miHotkey, miMoon;
+        readonly HotkeyWindow hotkey = new HotkeyWindow();
         readonly ToolStripSeparator sepDoUpdate;
         readonly System.Windows.Forms.Timer updateTimer = new System.Windows.Forms.Timer();
         UpdateInfo pendingUpdate;
@@ -137,6 +176,24 @@ namespace LichAm
                 hook.Enabled = miReplace.Checked;
             };
             menu.Items.Add(miReplace);
+            miHotkey = new ToolStripMenuItem("Mở lịch bằng phím " + HotkeyWindow.Name);
+            miHotkey.Checked = Settings.Get("Hotkey", 1) == 1;
+            miHotkey.Click += delegate
+            {
+                miHotkey.Checked = !miHotkey.Checked;
+                Settings.Set("Hotkey", miHotkey.Checked ? 1 : 0);
+                if (!hotkey.Set(miHotkey.Checked))
+                    MessageBox.Show("Phím " + HotkeyWindow.Name + " đang bị chương trình khác dùng, Lịch âm chưa nhận được phím này.", "Lịch âm", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            };
+            menu.Items.Add(miHotkey);
+            miMoon = new ToolStripMenuItem("Nhắc trước mùng 1 và rằm");
+            miMoon.Checked = Settings.Get("RemindMoon", 1) == 1;
+            miMoon.Click += delegate
+            {
+                miMoon.Checked = !miMoon.Checked;
+                Settings.Set("RemindMoon", miMoon.Checked ? 1 : 0);
+            };
+            menu.Items.Add(miMoon);
             miAuto = new ToolStripMenuItem("Chạy cùng Windows");
             miAuto.Checked = Settings.AutoStart;
             miAuto.Click += delegate
@@ -176,6 +233,8 @@ namespace LichAm
                 else if (balloonDate.HasValue) cal.ShowDate(balloonDate.Value);
             };
             hook.Start();
+            hotkey.Pressed += delegate { Toggle(hook.MainClock, true); };
+            if (!hotkey.Set(miHotkey.Checked)) Log.W("Hotkey: khong dang ky duoc " + HotkeyWindow.Name);
 
             timer = new System.Windows.Forms.Timer();
             timer.Interval = 20000;
@@ -224,8 +283,11 @@ namespace LichAm
             if (Settings.Get("LastNotify", 0) == key) return;
             System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<UserEvent, DateTime>> up = EventStore.Upcoming(today);
             Settings.Set("LastNotify", key);
-            if (up.Count == 0) return;
+            DateTime moonDate = today;
+            string moon = miMoon.Checked ? MoonLine(today, out moonDate) : null;
+            if (up.Count == 0 && moon == null) return;
             System.Text.StringBuilder sb = new System.Text.StringBuilder();
+            if (moon != null) sb.Append(moon + "\n");
             foreach (System.Collections.Generic.KeyValuePair<UserEvent, DateTime> p in up)
             {
                 int n = (p.Value - today).Days;
@@ -234,9 +296,27 @@ namespace LichAm
             }
             string text = sb.ToString().TrimEnd();
             if (text.Length > 250) text = text.Substring(0, 247) + "...";
-            balloonDate = up[0].Value;
+            balloonDate = up.Count > 0 ? up[0].Value : moonDate;
             balloonIsUpdate = false;
-            tray.ShowBalloonTip(15000, up.Count == 1 ? "Nhắc sự kiện" : "Nhắc " + up.Count + " sự kiện", text, ToolTipIcon.Info);
+            string title = up.Count == 0 ? "Nhắc ngày rằm, mùng 1" : up.Count == 1 ? "Nhắc sự kiện" : "Nhắc " + up.Count + " sự kiện";
+            tray.ShowBalloonTip(15000, title, text, ToolTipIcon.Info);
+        }
+
+        // "Hôm nay"/"Ngày mai" là mùng 1 hoặc rằm thì trả về dòng nhắc, không thì null.
+        internal static string MoonLine(DateTime today, out DateTime when)
+        {
+            for (int n = 0; n <= 1; n++)
+            {
+                DateTime d = today.AddDays(n);
+                LunarDate l = Lunar.FromSolar(d);
+                if (l.Day != 1 && l.Day != 15) continue;
+                when = d;
+                string thang = "tháng " + l.Month + (l.Leap ? " nhuận" : "") + " âm lịch";
+                string ten = l.Day == 1 ? (l.Month == 1 && !l.Leap ? "mùng 1 Tết" : "mùng 1 " + thang) : "rằm " + thang;
+                return (n == 0 ? "Hôm nay là " : "Ngày mai là ") + ten;
+            }
+            when = today;
+            return null;
         }
 
         // ---------- Cập nhật từ GitHub ----------
@@ -393,7 +473,9 @@ namespace LichAm
                 "• Icon khay luôn hiện ngày âm hôm nay; mùng 1 và rằm có nền đỏ.\n" +
                 "• Bấm chuột phải vào một ngày để thêm sự kiện (ngày giỗ, sinh nhật...). Mỗi ngày app nhắc một lần các sự kiện sắp tới.\n" +
                 "• Gạch xanh dưới ô ngày: ngày hoàng đạo. Giờ tốt trong ngày hiện ở phần đầu lịch.\n" +
-                "• Trong lịch: lăn chuột hoặc PageUp/PageDown để đổi tháng, phím mũi tên để chọn ngày, Home về hôm nay.\n\n" +
+                "• Phím " + HotkeyWindow.Name + " mở hoặc đóng lịch không cần chuột.\n" +
+                "• Trong lịch: lăn chuột hoặc PageUp/PageDown để đổi tháng, phím mũi tên để chọn ngày, Home về hôm nay.\n" +
+                "• Sự kiện của tôi > Xuất ra lịch: đưa ngày giỗ, sinh nhật sang Google Calendar trên điện thoại.\n\n" +
                 "Thuật toán âm lịch: Hồ Ngọc Đức (múi giờ GMT+7).",
                 "Lịch âm " + Application.ProductVersion, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
@@ -401,6 +483,7 @@ namespace LichAm
         void Quit()
         {
             hook.Dispose();
+            hotkey.Dispose();
             timer.Stop();
             updateTimer.Stop();
             tray.Visible = false;

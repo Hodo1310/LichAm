@@ -54,6 +54,29 @@ static class TestLunar
         System.IO.Directory.Delete(dir, true);
     }
 
+    // Xuất sự kiện ra file lịch .ics
+    static void CheckIcs()
+    {
+        System.Collections.Generic.List<UserEvent> ds = new System.Collections.Generic.List<UserEvent>();
+        UserEvent gio = new UserEvent(); gio.IsLunar = true; gio.Day = 10; gio.Month = 3; gio.Remind = 3; gio.Name = "Giỗ ông nội; bà nội, cụ";
+        UserEvent sn = new UserEvent(); sn.IsLunar = false; sn.Day = 20; sn.Month = 10; sn.Remind = 0; sn.Name = "Sinh nhật vợ";
+        ds.Add(gio); ds.Add(sn);
+        string ics = EventStore.ToIcs(ds, new DateTime(2026, 12, 12), 10);
+        int lunarCount = 0, yearly = 0, idx = 0;
+        while ((idx = ics.IndexOf("(10/3 âm lịch)", idx)) >= 0) { lunarCount++; idx++; }
+        idx = 0;
+        while ((idx = ics.IndexOf("RRULE:FREQ=YEARLY", idx)) >= 0) { yearly++; idx++; }
+        bool lines = true;
+        foreach (string ln in ics.Split(new string[] { "\r\n" }, StringSplitOptions.None))
+            if (System.Text.Encoding.UTF8.GetByteCount(ln) > 75) lines = false;
+        string unfolded = ics.Replace("\r\n ", "");
+        Ok(ics.StartsWith("BEGIN:VCALENDAR\r\n") && ics.EndsWith("END:VCALENDAR\r\n"), "File .ics mở đầu và kết thúc đúng");
+        Ok(lunarCount == 10 && unfolded.Contains("DTSTART;VALUE=DATE:20270416"), "Giỗ 10/3 âm ghi đủ 10 năm, năm 2027 rơi vào 16/04/2027 (" + lunarCount + " lần)");
+        Ok(yearly == 1 && unfolded.Contains("DTSTART;VALUE=DATE:20271020"), "Sinh nhật dương lịch dùng lặp hằng năm từ 20/10/2027");
+        Ok(unfolded.Contains("Giỗ ông nội\\; bà nội\\, cụ") && unfolded.Contains("TRIGGER:-P3D"), "Tên có dấu ; , được thoát đúng, nhắc trước 3 ngày");
+        Ok(lines, "Không dòng nào dài quá 75 byte");
+    }
+
     static int Main()
     {
         Check(29, 1, 2025, 1, 1, 2025, false);   // Tết Ất Tỵ
@@ -120,6 +143,7 @@ static class TestLunar
         Console.WriteLine("Kiểm tra vòng 1900-2099: " + (bad == 0 ? "OK" : bad + " ngày lệch"));
         if (bad > 0) fail++;
         CheckUpdater();
+        CheckIcs();
         Console.WriteLine(fail == 0 ? "TẤT CẢ ĐÚNG" : "CÓ " + fail + " LỖI");
         return fail;
     }

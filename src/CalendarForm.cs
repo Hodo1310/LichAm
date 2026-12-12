@@ -31,6 +31,9 @@ namespace LichAm
         string hover = "";
         int hoverCell = -1;
         string monthSub = "";
+        // Dòng "Sắp tới" tính một lần cho mỗi ngày đang chọn, không tính lại mỗi lần vẽ.
+        DateTime upcomingFor = DateTime.MinValue;
+        string upcomingText;
 
         Font fBig, fCardSmall, fTitle, fLunar, fSmall, fMonth, fMonthSub, fWeek, fCellNum, fCellLunar, fBtn, fIcon;
 
@@ -97,7 +100,7 @@ namespace LichAm
             int w = S(372);
             rCard = new Rectangle(pad, pad, S(78), S(78));
             yInfo = rCard.Bottom + S(10);
-            ySep = yInfo + S(100);
+            ySep = yInfo + S(118);   // đủ chỗ cho 3 dòng ngày lễ, sự kiện, đếm ngược
             yMonth = ySep + S(10);
             int bh = S(32);
             rNext = new Rectangle(w - pad - bh, yMonth + S(2), bh, bh);
@@ -157,6 +160,7 @@ namespace LichAm
         {
             viewMonth = new DateTime(month.Year, month.Month, 1);
             selected = sel.Date;
+            upcomingFor = DateTime.MinValue;   // sự kiện có thể vừa đổi
             int offset = ((int)viewMonth.DayOfWeek + 6) % 7;
             DateTime start = viewMonth.AddDays(-offset);
             for (int i = 0; i < 42; i++)
@@ -314,29 +318,23 @@ namespace LichAm
             string gio = "Giờ tốt: " + string.Join(", ", Almanac.GioHoangDao(jd).ToArray());
             DrawText(g, gio, fSmall, new Rectangle(pad, yInfo + S(22), iw, S(36)), th.SubText, TextFormatFlags.Left | TextFormatFlags.WordBreak);
 
-            // Sự kiện riêng, ngày lễ hoặc đếm ngược đến Tết
+            // Tối đa 3 dòng: sự kiện riêng và ngày lễ của ngày đang chọn, ngày lễ hoặc sự kiện sắp tới, đếm ngược đến Tết.
             List<string> ev = new List<string>();
             foreach (UserEvent ue in EventStore.On(selected, sl)) ev.Add(ue.Name);
             List<string> hl = Holidays.Get(selected, sl);
             if (sl.Day == 15 && !hl.Exists(delegate(string s) { return s.Contains("Rằm"); })) hl.Add("Ngày Rằm");
             if (sl.Day == 1 && !(sl.Month == 1 && !sl.Leap)) hl.Add("Mùng Một");
-            Rectangle rh = new Rectangle(pad, yInfo + S(60), iw, ySep - yInfo - S(62));
-            if (ev.Count > 0)
-            {
-                string se = "● " + string.Join(" · ", ev.ToArray());
-                Size es = TextRenderer.MeasureText(g, se, fLunar, new Size(iw, rh.Height), TextFormatFlags.NoPadding | TextFormatFlags.WordBreak);
-                DrawText(g, se, fLunar, rh, EventColor, TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
-                if (hl.Count > 0 && es.Height < S(22))
-                    DrawText(g, string.Join(" · ", hl.ToArray()), fSmall, new Rectangle(rh.X, rh.Y + S(19), rh.Width, S(18)), th.Holiday, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
-            }
-            else if (hl.Count > 0)
-                DrawText(g, string.Join(" · ", hl.ToArray()), fSmall, rh, th.Holiday, TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
-            else
-            {
-                int tetYear = sl.Year + 1;
-                int days = (Lunar.ToSolar(1, 1, tetYear, false) - selected).Days;
-                DrawText(g, "Còn " + days + " ngày nữa đến Tết " + Lunar.CanChiNam(tetYear), fSmall, rh, th.SubText, TextFormatFlags.Left | TextFormatFlags.WordBreak);
-            }
+            List<KeyValuePair<string, Color>> lines = new List<KeyValuePair<string, Color>>();
+            if (ev.Count > 0) lines.Add(new KeyValuePair<string, Color>("● " + string.Join(" · ", ev.ToArray()), EventColor));
+            if (hl.Count > 0) lines.Add(new KeyValuePair<string, Color>(string.Join(" · ", hl.ToArray()), th.Holiday));
+            string up = UpcomingText();
+            if (up != null) lines.Add(new KeyValuePair<string, Color>(up, th.SubText));
+            int tetYear = sl.Year + 1;
+            int days = (Lunar.ToSolar(1, 1, tetYear, false) - selected).Days;
+            if (days <= 330) lines.Add(new KeyValuePair<string, Color>("Còn " + days + " ngày nữa đến Tết " + Lunar.CanChiNam(tetYear), th.SubText));
+            int ly = yInfo + S(60);
+            for (int i = 0; i < lines.Count && i < 3; i++, ly += S(18))
+                DrawText(g, lines[i].Key, i == 0 && ev.Count > 0 ? fLunar : fSmall, new Rectangle(pad, ly, iw, S(18)), lines[i].Value, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
 
             using (Pen pen = new Pen(th.Border)) g.DrawLine(pen, pad, ySep, ClientSize.Width - pad, ySep);
 
@@ -421,6 +419,27 @@ namespace LichAm
                 DrawText(g, "Có Lịch âm " + updateText + " mới", fSmall, tr, th.AccentText, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
                 DrawText(g, "Cập nhật ngay  ›", fLunar, tr, th.AccentText, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
             }
+        }
+
+        // Ngày lễ hoặc sự kiện riêng gần nhất trong 45 ngày sau ngày đang chọn (bỏ qua mấy ngày Tết, đã có dòng đếm ngược).
+        string UpcomingText()
+        {
+            if (upcomingFor == selected) return upcomingText;
+            upcomingFor = selected;
+            upcomingText = null;
+            for (int n = 1; n <= 45; n++)
+            {
+                DateTime d = selected.AddDays(n);
+                LunarDate l = Lunar.FromSolar(d);
+                List<string> names = new List<string>();
+                foreach (string h in Holidays.Get(d, l)) if (!h.Contains("Tết Nguyên Đán")) names.Add(h);
+                foreach (UserEvent ue in EventStore.On(d, l)) names.Add(ue.Name);
+                if (names.Count == 0) continue;
+                string khi = n == 1 ? "ngày mai" : "còn " + n + " ngày";
+                upcomingText = "Sắp tới: " + string.Join(" · ", names.ToArray()) + " (" + d.ToString("dd/MM") + ", " + khi + ")";
+                break;
+            }
+            return upcomingText;
         }
 
         int DrawLegend(Graphics g, int x, Color c, string s, bool line)
