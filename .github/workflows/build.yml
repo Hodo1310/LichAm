@@ -1,13 +1,14 @@
 # Biên dịch và chạy kiểm thử trên Windows mỗi lần đẩy mã hoặc mở PR.
-# Đẩy thẻ v<phiên bản> (ví dụ v1.6) thì đóng gói và tạo bản phát hành kèm VN_LichAm.exe và file zip,
-# nội dung bản phát hành lấy từ lời nhắn của thẻ. Tạo bản phát hành trên trang GitHub (Releases > Draft a new release,
-# thẻ mới v<phiên bản>) cũng được: GitHub tự đóng gói rồi gắn hai file vào bản phát hành đó sau vài phút.
+# Tự phát hành: mỗi lần nhánh main có mã mới mà số phiên bản trong src/AssemblyInfo.cs cao hơn bản phát hành
+# mới nhất, GitHub tự tạo bản phát hành v<phiên bản> kèm VN_LichAm.exe và file zip, nội dung lấy từ lời nhắn
+# của lần gộp. Không tăng số phiên bản thì không phát hành.
+# Bản phát hành tạo tay trên trang GitHub (thẻ có hoặc không có chữ v) mà chưa có file thì cũng được gắn file.
 name: Build
 
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v*', '[0-9]*']
   pull_request:
 
 permissions:
@@ -40,7 +41,7 @@ jobs:
             VN_LichAm_*.zip
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -51,14 +52,38 @@ jobs:
         with:
           name: VN_LichAm
           path: out
-      - name: Tạo bản phát hành
+      - name: Phát hành
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
-          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" out/VN_LichAm.exe out/VN_LichAm_*.zip --clobber
-          else
-            gh release create "$TAG" out/VN_LichAm.exe out/VN_LichAm_*.zip --title "Lịch âm Việt Nam ${TAG#v}" --notes-from-tag --verify-tag
+          set -e
+          files=(out/VN_LichAm.exe out/VN_LichAm_*.zip)
+          # Bản phát hành chưa có VN_LichAm.exe thì gắn file vào, có rồi thì thôi.
+          attach() {
+            if gh release view "$1" --json assets --jq '.assets[].name' | grep -qx 'VN_LichAm.exe'; then
+              echo "Bản $1 đã có file, bỏ qua."
+            else
+              gh release upload "$1" "${files[@]}" --clobber
+              echo "Đã gắn file vào bản $1."
+            fi
+          }
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            TAG="$GITHUB_REF_NAME"
+            if gh release view "$TAG" > /dev/null 2>&1; then attach "$TAG"
+            else gh release create "$TAG" "${files[@]}" --title "Lịch âm Việt Nam ${TAG#v}" --notes-from-tag --verify-tag
+            fi
+            exit 0
           fi
+          # Đẩy lên main: đọc số phiên bản, bỏ các số 0 ở cuối (1.6.0.0 -> 1.6, 1.6.1.0 -> 1.6.1).
+          VER=$(grep -oP 'AssemblyVersion\("\K[0-9.]+' src/AssemblyInfo.cs | sed -E 's/\.0$//; s/\.0$//')
+          for t in "v$VER" "$VER"; do
+            if gh release view "$t" > /dev/null 2>&1; then attach "$t"; exit 0; fi
+          done
+          LATEST=$(gh release view --json tagName --jq .tagName 2>/dev/null | sed 's/^v//' || true)
+          if [ "$LATEST" = "$VER" ] || { [ -n "$LATEST" ] && [ "$(printf '%s\n%s\n' "$LATEST" "$VER" | sort -V | tail -1)" != "$VER" ]; }; then
+            echo "Phiên bản $VER không cao hơn bản mới nhất $LATEST, không phát hành."
+            exit 0
+          fi
+          git log -1 --format=%B | grep -v '^Co-Authored-By:' > notes.txt
+          gh release create "v$VER" "${files[@]}" --target "$GITHUB_SHA" --title "Lịch âm Việt Nam $VER" --notes-file notes.txt
+          echo "Đã phát hành v$VER."
