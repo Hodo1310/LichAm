@@ -14,7 +14,7 @@ Lịch âm thay cho khay lịch của Windows 10 và Windows 11. Bấm vào đ�
 - Icon số ngày âm nằm cạnh đồng hồ. Bấm vào đồng hồ hoặc icon là mở lịch, hoặc bấm phím Win+Alt+L.
 - Đang xem video toàn màn hình, trình chiếu hay chơi game thì bấm vào góc đồng hồ không mở lịch, nút của chương trình đó vẫn bấm được bình thường.
 - Phần đầu lịch hiện ngày âm, can chi, ngày hoàng đạo hoặc hắc đạo, tiết khí và giờ tốt.
-- Dưới đó là tối đa 3 dòng: ngày lễ và sự kiện của ngày đang chọn, ngày lễ hoặc sự kiện gần nhất trong 45 ngày tới, số ngày còn lại đến Tết.
+- Dưới đó là tối đa 4 dòng, mỗi ngày lễ hoặc sự kiện một dòng, xếp từ gần đến xa: của ngày đang chọn, các ngày trong 45 ngày tới, và Tết. Mỗi dòng có ngày và còn bao nhiêu ngày.
 - Ô ngày có gạch xanh lá là ngày hoàng đạo, chấm cam là ngày lễ, chấm xanh dương là sự kiện bạn tự thêm.
 - Lăn chuột hoặc bấm PageUp, PageDown để đổi tháng, phím mũi tên để chọn ngày, Home để về hôm nay.
 - Màu lịch theo chế độ sáng, tối và màu nhấn của Windows.

@@ -33,7 +33,18 @@ namespace LichAm
         string monthSub = "";
         // Dòng "Sắp tới" tính một lần cho mỗi ngày đang chọn, không tính lại mỗi lần vẽ.
         DateTime upcomingFor = DateTime.MinValue;
-        string upcomingText;
+        List<InfoRow> upcomingRows;
+        const int InfoRows = 4;   // số dòng tối đa của vùng ngày lễ, sự kiện
+
+        // Một dòng ở vùng ngày lễ: chấm màu, ngày, tên, còn bao lâu.
+        class InfoRow
+        {
+            public DateTime Date;
+            public string Name;
+            public Color Dot;
+            public bool Today;
+            public InfoRow(DateTime d, string n, Color c, bool today) { Date = d; Name = n; Dot = c; Today = today; }
+        }
 
         Font fBig, fCardSmall, fTitle, fLunar, fSmall, fMonth, fMonthSub, fWeek, fCellNum, fCellLunar, fBtn, fIcon;
 
@@ -100,7 +111,7 @@ namespace LichAm
             int w = S(372);
             rCard = new Rectangle(pad, pad, S(78), S(78));
             yInfo = rCard.Bottom + S(10);
-            ySep = yInfo + S(118);   // đủ chỗ cho 3 dòng ngày lễ, sự kiện, đếm ngược
+            ySep = yInfo + S(60) + InfoRows * S(19) + S(2);   // mỗi ngày lễ, sự kiện một dòng
             yMonth = ySep + S(10);
             int bh = S(32);
             rNext = new Rectangle(w - pad - bh, yMonth + S(2), bh, bh);
@@ -318,23 +329,38 @@ namespace LichAm
             string gio = "Giờ tốt: " + string.Join(", ", Almanac.GioHoangDao(jd).ToArray());
             DrawText(g, gio, fSmall, new Rectangle(pad, yInfo + S(22), iw, S(36)), th.SubText, TextFormatFlags.Left | TextFormatFlags.WordBreak);
 
-            // Tối đa 3 dòng: sự kiện riêng và ngày lễ của ngày đang chọn, ngày lễ hoặc sự kiện sắp tới, đếm ngược đến Tết.
-            List<string> ev = new List<string>();
-            foreach (UserEvent ue in EventStore.On(selected, sl)) ev.Add(ue.Name);
+            // Mỗi ngày lễ, sự kiện một dòng: của ngày đang chọn trước, rồi các ngày sắp tới, cuối cùng là Tết.
+            List<InfoRow> rows = new List<InfoRow>();
+            foreach (UserEvent ue in EventStore.On(selected, sl)) rows.Add(new InfoRow(selected, ue.Name, EventColor, true));
             List<string> hl = Holidays.Get(selected, sl);
             if (sl.Day == 15 && !hl.Exists(delegate(string s) { return s.Contains("Rằm"); })) hl.Add("Ngày Rằm");
             if (sl.Day == 1 && !(sl.Month == 1 && !sl.Leap)) hl.Add("Mùng Một");
-            List<KeyValuePair<string, Color>> lines = new List<KeyValuePair<string, Color>>();
-            if (ev.Count > 0) lines.Add(new KeyValuePair<string, Color>("● " + string.Join(" · ", ev.ToArray()), EventColor));
-            if (hl.Count > 0) lines.Add(new KeyValuePair<string, Color>(string.Join(" · ", hl.ToArray()), th.Holiday));
-            string up = UpcomingText();
-            if (up != null) lines.Add(new KeyValuePair<string, Color>(up, th.SubText));
+            foreach (string h in hl) rows.Add(new InfoRow(selected, h, th.Holiday, true));
+            if (rows.Count > 2) rows.RemoveRange(2, rows.Count - 2);
             int tetYear = sl.Year + 1;
-            int days = (Lunar.ToSolar(1, 1, tetYear, false) - selected).Days;
-            if (days <= 330) lines.Add(new KeyValuePair<string, Color>("Còn " + days + " ngày nữa đến Tết " + Lunar.CanChiNam(tetYear), th.SubText));
+            DateTime tet = Lunar.ToSolar(1, 1, tetYear, false);
+            bool showTet = (tet - selected).Days <= 330;
+            List<InfoRow> next = UpcomingRows();
+            int room = InfoRows - rows.Count - (showTet ? 1 : 0);
+            List<InfoRow> later = new List<InfoRow>();
+            for (int i = 0; i < next.Count && i < room; i++) later.Add(next[i]);
+            if (showTet) later.Add(new InfoRow(tet, "Tết " + Lunar.CanChiNam(tetYear), th.Holiday, false));
+            later.Sort(delegate(InfoRow a, InfoRow b) { return a.Date.CompareTo(b.Date); });
+            rows.AddRange(later);
             int ly = yInfo + S(60);
-            for (int i = 0; i < lines.Count && i < 3; i++, ly += S(18))
-                DrawText(g, lines[i].Key, i == 0 && ev.Count > 0 ? fLunar : fSmall, new Rectangle(pad, ly, iw, S(18)), lines[i].Value, TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            int xDate = pad + S(12), xName = xDate + S(42);
+            foreach (InfoRow r in rows)
+            {
+                Rectangle line = new Rectangle(pad, ly, iw, S(19));
+                using (SolidBrush br = new SolidBrush(r.Dot)) g.FillEllipse(br, pad + S(1), ly + S(7), S(6), S(6));
+                int n = (r.Date - DateTime.Today).Days;
+                string khi = r.Today ? (n == 0 ? "hôm nay" : "") : n == 1 ? "ngày mai" : n > 1 ? "còn " + n + " ngày" : "";
+                int kw = khi.Length > 0 ? TextRenderer.MeasureText(g, khi, fSmall, new Size(iw, S(19)), TextFormatFlags.NoPadding).Width + S(8) : 0;
+                DrawText(g, r.Date.ToString("dd/MM"), fSmall, new Rectangle(xDate, ly, S(40), S(19)), th.SubText, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                DrawText(g, r.Name, r.Today ? fLunar : fSmall, new Rectangle(xName, ly, line.Right - xName - kw, S(19)), th.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                if (khi.Length > 0) DrawText(g, khi, fSmall, new Rectangle(line.Right - kw, ly, kw, S(19)), th.SubText, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+                ly += S(19);
+            }
 
             using (Pen pen = new Pen(th.Border)) g.DrawLine(pen, pad, ySep, ClientSize.Width - pad, ySep);
 
@@ -421,25 +447,22 @@ namespace LichAm
             }
         }
 
-        // Ngày lễ hoặc sự kiện riêng gần nhất trong 45 ngày sau ngày đang chọn (bỏ qua mấy ngày Tết, đã có dòng đếm ngược).
-        string UpcomingText()
+        // Ngày lễ và sự kiện riêng trong 45 ngày sau ngày đang chọn, mỗi cái một dòng, gần trước xa sau
+        // (bỏ qua mấy ngày Tết, Tết có dòng riêng). Chỉ tính lại khi đổi ngày chọn hoặc sự kiện thay đổi.
+        List<InfoRow> UpcomingRows()
         {
-            if (upcomingFor == selected) return upcomingText;
+            if (upcomingFor == selected && upcomingRows != null) return upcomingRows;
             upcomingFor = selected;
-            upcomingText = null;
-            for (int n = 1; n <= 45; n++)
+            upcomingRows = new List<InfoRow>();
+            for (int n = 1; n <= 45 && upcomingRows.Count < InfoRows; n++)
             {
                 DateTime d = selected.AddDays(n);
                 LunarDate l = Lunar.FromSolar(d);
-                List<string> names = new List<string>();
-                foreach (string h in Holidays.Get(d, l)) if (!h.Contains("Tết Nguyên Đán")) names.Add(h);
-                foreach (UserEvent ue in EventStore.On(d, l)) names.Add(ue.Name);
-                if (names.Count == 0) continue;
-                string khi = n == 1 ? "ngày mai" : "còn " + n + " ngày";
-                upcomingText = "Sắp tới: " + string.Join(" · ", names.ToArray()) + " (" + d.ToString("dd/MM") + ", " + khi + ")";
-                break;
+                foreach (UserEvent ue in EventStore.On(d, l)) upcomingRows.Add(new InfoRow(d, ue.Name, EventColor, false));
+                foreach (string h in Holidays.Get(d, l))
+                    if (!h.Contains("Tết Nguyên Đán")) upcomingRows.Add(new InfoRow(d, h, th.Holiday, false));
             }
-            return upcomingText;
+            return upcomingRows;
         }
 
         int DrawLegend(Graphics g, int x, Color c, string s, bool line)
