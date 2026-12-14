@@ -1,4 +1,4 @@
-﻿# Vẽ icon chương trình src\app.ico: tấm lịch bo góc, trăng lưỡi liềm và chữ "Âm lịch" nhỏ.
+﻿# Vẽ icon chương trình src\app.ico: tấm lịch bo góc, trăng lưỡi liềm và chữ "Lịch âm" nhỏ.
 # Vẽ bản lớn rồi thu nhỏ cho từng cỡ để nét mịn. Cỡ dưới 48 bỏ chữ, chỉ giữ hình trăng cho rõ.
 # Chạy: powershell -ExecutionPolicy Bypass -File tao_icon.ps1 [-Kieu A|B|C] [-Xem <file png xem thử>] [-KhongGhi]
 param([string]$Kieu = 'A', [string]$Xem, [switch]$KhongGhi)
@@ -73,7 +73,7 @@ function VeBanLon([int]$N, [hashtable]$k, [bool]$coChu) {
         $f = New-Object Drawing.Font 'Segoe UI', ([float]($N * 0.105)), ([Drawing.GraphicsUnit]::Pixel)
         $sf = New-Object Drawing.StringFormat; $sf.Alignment = 'Center'; $sf.LineAlignment = 'Center'
         $y = $(if ($k.Dai1) { $N * 0.83 } else { $N * 0.78 })
-        $g.DrawString("$([char]0x00C2)m l$([char]0x1ECB)ch", $f, (New-Object Drawing.SolidBrush (Mau $k.Chu)), (New-Object Drawing.RectangleF 0, ($y - $N * 0.1), $N, ($N * 0.2)), $sf)
+        $g.DrawString("L$([char]0x1ECB)ch $([char]0x00E2)m", $f, (New-Object Drawing.SolidBrush (Mau $k.Chu)), (New-Object Drawing.RectangleF 0, ($y - $N * 0.1), $N, ($N * 0.2)), $sf)
     }
     $g.Dispose(); $bmp
 }

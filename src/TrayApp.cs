@@ -292,7 +292,7 @@ namespace LichAm
             {
                 int n = (p.Value - today).Days;
                 string when = n == 0 ? "Hôm nay" : n == 1 ? "Ngày mai" : "Còn " + n + " ngày (" + p.Value.ToString("dd/MM") + ")";
-                sb.Append(when + ": " + p.Key.Name + (p.Key.IsLunar ? " – " + p.Key.Day + "/" + p.Key.Month + " ÂL" : "") + "\n");
+                sb.Append(when + ": " + p.Key.Name + (p.Key.IsLunar ? " – " + p.Key.Day + "/" + p.Key.Month + " âm lịch" : "") + "\n");
             }
             string text = sb.ToString().TrimEnd();
             if (text.Length > 250) text = text.Substring(0, 247) + "...";
