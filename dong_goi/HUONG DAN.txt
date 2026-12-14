@@ -1,4 +1,4 @@
-﻿LỊCH ÂM VIỆT NAM 1.2
+﻿LỊCH ÂM VIỆT NAM
 Lịch âm thay cho khay lịch của Windows 10 và Windows 11.
 
 CÀI ĐẶT

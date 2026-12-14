@@ -120,7 +120,7 @@ static class TestLunar
         UserEvent gio30 = new UserEvent(); gio30.IsLunar = true; gio30.Day = 30; gio30.Month = 12;
         DateTime n1 = gio30.Next(new DateTime(2025, 1, 1));
         bool okE1 = n1 == new DateTime(2025, 1, 28);
-        Console.WriteLine((okE1 ? "OK   " : "SAI  ") + "Giỗ 30/12 ÂL năm Giáp Thìn rơi vào " + n1.ToString("dd/MM/yyyy"));
+        Console.WriteLine((okE1 ? "OK   " : "SAI  ") + "Giỗ 30/12 âm lịch năm Giáp Thìn rơi vào " + n1.ToString("dd/MM/yyyy"));
         if (!okE1) fail++;
         UserEvent sn = new UserEvent(); sn.IsLunar = false; sn.Day = 29; sn.Month = 2;
         DateTime n2 = sn.Next(new DateTime(2025, 3, 1));

@@ -333,8 +333,8 @@ namespace LichAm
             List<InfoRow> rows = new List<InfoRow>();
             foreach (UserEvent ue in EventStore.On(selected, sl)) rows.Add(new InfoRow(selected, ue.Name, EventColor, true));
             List<string> hl = Holidays.Get(selected, sl);
-            if (sl.Day == 15 && !hl.Exists(delegate(string s) { return s.Contains("Rằm"); })) hl.Add("Ngày Rằm");
-            if (sl.Day == 1 && !(sl.Month == 1 && !sl.Leap)) hl.Add("Mùng Một");
+            if (sl.Day == 15 && !hl.Exists(delegate(string s) { return s.Contains("Rằm"); })) hl.Add("Rằm");
+            if (sl.Day == 1 && !(sl.Month == 1 && !sl.Leap)) hl.Add("Mùng 1");
             foreach (string h in hl) rows.Add(new InfoRow(selected, h, th.Holiday, true));
             if (rows.Count > 2) rows.RemoveRange(2, rows.Count - 2);
             int tetYear = sl.Year + 1;

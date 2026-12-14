@@ -187,7 +187,7 @@ namespace LichAm
 
         public static string MoTa(LunarDate l)
         {
-            return "Ngày " + l.Day + " tháng " + l.Month + (l.Leap ? " (nhuận)" : "") + " năm " + CanChiNam(l.Year);
+            return "Ngày " + l.Day + " tháng " + l.Month + (l.Leap ? " nhuận" : "") + " năm " + CanChiNam(l.Year);
         }
     }
 }
