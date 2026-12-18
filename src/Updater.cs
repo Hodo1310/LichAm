@@ -5,6 +5,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
@@ -93,16 +94,31 @@ namespace LichAm
         }
 
         /// Gọi lúc khởi động: xoá file cũ còn lại sau lần cập nhật trước.
+        /// Vừa cập nhật xong (còn file .old) thì báo Windows vẽ lại icon, để lối tắt đổi theo icon của bản mới.
         public static void CleanUp()
         {
             try
             {
                 string dir = Path.GetDirectoryName(Application.ExecutablePath);
+                if (File.Exists(Path.Combine(dir, "VN_LichAm.old"))) RefreshIcons(Application.ExecutablePath);
                 foreach (string f in new[] { "VN_LichAm.old", "VN_LichAm.new" })
                 {
                     string p = Path.Combine(dir, f);
                     if (File.Exists(p)) File.Delete(p);
                 }
+            }
+            catch { }
+        }
+
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+        static extern void SHChangeNotify(int eventId, uint flags, string item1, IntPtr item2);
+
+        static void RefreshIcons(string exe)
+        {
+            try
+            {
+                SHChangeNotify(0x00002000, 0x0005 | 0x1000, exe, IntPtr.Zero);     // SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH
+                SHChangeNotify(0x08000000, 0x0000 | 0x1000, null, IntPtr.Zero);    // SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSH
             }
             catch { }
         }
