@@ -40,7 +40,7 @@ Lịch âm thay cho khay lịch của Windows 10 và Windows 11. Bấm vào đ�
 1. Tải file `VN_LichAm.exe` ở mục [Releases](https://github.com/Hodo1310/LichAm/releases/latest).
 2. Bấm đúp vào file vừa tải. Chương trình tự cài rồi chạy, file tải về xoá được.
 
-Chương trình được chép vào `%LOCALAPPDATA%\Programs\VN_LichAm`, có lối tắt ở menu Start và Desktop, tự chạy khi mở máy. Không cần quyền Admin, không cần cài thêm .NET. Vẫn có file zip kèm `Cai dat.cmd` cho ai quen cài kiểu cũ.
+Chương trình được chép vào `%LOCALAPPDATA%\Programs\VN_LichAm`, có lối tắt ở menu Start và Desktop, tự chạy khi mở máy. Không cần quyền Admin, không cần cài thêm .NET.
 
 Sự kiện lưu ở `%APPDATA%\VN_LichAm\su_kien.txt`. Gỡ cài đặt ở Settings > Apps (tìm "Lịch âm Việt Nam"), danh sách sự kiện vẫn được giữ lại.
 
@@ -59,7 +59,7 @@ Không mất nếu bạn chép file `%APPDATA%\VN_LichAm\su_kien.txt` sang máy 
 
 ## Build từ mã nguồn
 
-Chạy `build.ps1` để biên dịch `VN_LichAm.exe` bằng trình biên dịch C# có sẵn trong Windows (.NET Framework 4). `dong_goi.ps1` biên dịch rồi đóng gói thành file zip kèm các file trong `dong_goi\`. Mỗi bản phát hành trên GitHub phải kèm cả file zip và file `VN_LichAm.exe`, vì phần tự cập nhật tải file exe. Kiểm thử nằm trong `tests\`. GitHub Actions tự biên dịch và chạy kiểm thử trên Windows mỗi lần đẩy lên nhánh `main` hoặc mở PR. Muốn phát hành thì tăng số phiên bản trong `src\AssemblyInfo.cs` rồi gộp vào `main`: GitHub tự tạo bản phát hành `v<phiên bản>` kèm `VN_LichAm.exe` và file zip, nội dung lấy từ lời nhắn của lần gộp. Không tăng số phiên bản thì không phát hành. Bản phát hành tạo tay trên trang GitHub mà chưa có file thì cũng được tự gắn file.
+Chạy `build.ps1` để biên dịch `VN_LichAm.exe` bằng trình biên dịch C# có sẵn trong Windows (.NET Framework 4). Mỗi bản phát hành trên GitHub chỉ kèm file `VN_LichAm.exe`: người dùng bấm đúp là cài, phần tự cập nhật cũng tải file này. Kiểm thử nằm trong `tests\`. GitHub Actions tự biên dịch và chạy kiểm thử trên Windows mỗi lần đẩy lên nhánh `main` hoặc mở PR. Muốn phát hành thì tăng số phiên bản trong `src\AssemblyInfo.cs` rồi gộp vào `main`: GitHub tự tạo bản phát hành `v<phiên bản>` kèm `VN_LichAm.exe`, nội dung lấy từ lời nhắn của lần gộp. Không tăng số phiên bản thì không phát hành. Bản phát hành tạo tay trên trang GitHub mà chưa có file thì cũng được tự gắn file.
 
 | Thư mục | Nội dung |
 |---|---|

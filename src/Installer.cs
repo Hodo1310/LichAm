@@ -1,4 +1,4 @@
-// Tự cài vào máy khi bấm đúp VN_LichAm.exe ở ngoài thư mục cài (không cần quyền Admin, không cần file zip):
+// Tự cài vào máy khi bấm đúp VN_LichAm.exe ở ngoài thư mục cài (không cần quyền Admin):
 // chép vào %LOCALAPPDATA%\Programs\VN_LichAm, tạo lối tắt ở menu Start và Desktop, chạy cùng Windows,
 // ghi mục gỡ cài đặt trong Settings > Apps. Giống phần cài của HaKey.
 using System;

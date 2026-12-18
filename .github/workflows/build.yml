@@ -1,6 +1,6 @@
 # Biên dịch và chạy kiểm thử trên Windows mỗi lần đẩy mã hoặc mở PR.
 # Tự phát hành: mỗi lần nhánh main có mã mới mà số phiên bản trong src/AssemblyInfo.cs cao hơn bản phát hành
-# mới nhất, GitHub tự tạo bản phát hành v<phiên bản> kèm VN_LichAm.exe và file zip, nội dung lấy từ lời nhắn
+# mới nhất, GitHub tự tạo bản phát hành v<phiên bản> kèm VN_LichAm.exe, nội dung lấy từ lời nhắn
 # của lần gộp. Không tăng số phiên bản thì không phát hành.
 # Bản phát hành tạo tay trên trang GitHub (thẻ có hoặc không có chữ v) mà chưa có file thì cũng được gắn file.
 name: Build
@@ -28,17 +28,11 @@ jobs:
         shell: powershell
         run: .\tests\chay_test.ps1
 
-      - name: Đóng gói
-        shell: powershell
-        run: .\dong_goi.ps1
-
       - name: Lưu file biên dịch
         uses: actions/upload-artifact@v4
         with:
           name: VN_LichAm
-          path: |
-            VN_LichAm.exe
-            VN_LichAm_*.zip
+          path: VN_LichAm.exe
 
   release:
     if: github.event_name == 'push'
@@ -57,7 +51,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          files=(out/VN_LichAm.exe out/VN_LichAm_*.zip)
+          files=(out/VN_LichAm.exe)
           # Bản phát hành chưa có VN_LichAm.exe thì gắn file vào, có rồi thì thôi.
           attach() {
             if gh release view "$1" --json assets --jq '.assets[].name' | grep -qx 'VN_LichAm.exe'; then
