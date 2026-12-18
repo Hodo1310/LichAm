@@ -7,10 +7,7 @@ $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $gac = "$env:WINDIR\Microsoft.NET\assembly\GAC_MSIL"
 $ico = Join-Path $src 'app.ico'
 
-if (-not (Test-Path $ico)) {
-    # Icon chương trình (trăng lưỡi liềm trên nền đỏ) do tao_icon.ps1 vẽ
-    & (Join-Path $goc 'tao_icon.ps1')
-}
+# Icon chương trình là file cố định src\app.ico (vẽ từ src\app.svg)
 
 $exe = Join-Path $goc 'VN_LichAm.exe'
 $files = Get-ChildItem $src -Filter *.cs | ForEach-Object FullName
