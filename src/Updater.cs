@@ -113,7 +113,7 @@ namespace LichAm
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
         static extern void SHChangeNotify(int eventId, uint flags, string item1, IntPtr item2);
 
-        static void RefreshIcons(string exe)
+        public static void RefreshIcons(string exe)
         {
             try
             {

@@ -2,7 +2,7 @@
 
 Lịch âm thay cho khay lịch của Windows 10 và Windows 11. Bấm vào đồng hồ trên thanh tác vụ là ra lịch có ngày âm, can chi, ngày hoàng đạo, tiết khí và giờ tốt.
 
-**[Tải bản mới nhất](https://github.com/Hodo1310/LichAm/releases/latest)**, chọn file `VN_LichAm_...zip` ở mục Assets. Miễn phí, không quảng cáo, không cần quyền Admin.
+**[Tải bản mới nhất](https://github.com/Hodo1310/LichAm/releases/latest)**, chọn file `VN_LichAm.exe` ở mục Assets rồi bấm đúp là tự cài. Miễn phí, không quảng cáo, không cần quyền Admin.
 
 | Lịch | Sự kiện của bạn |
 |---|---|
@@ -37,14 +37,14 @@ Lịch âm thay cho khay lịch của Windows 10 và Windows 11. Bấm vào đ�
 
 ## Cài đặt
 
-1. Tải file zip ở mục [Releases](https://github.com/Hodo1310/LichAm/releases/latest) rồi giải nén cả thư mục ra một chỗ, ví dụ Desktop. Đừng chạy thẳng trong file zip.
-2. Bấm đúp vào `Cai dat.cmd`.
+1. Tải file `VN_LichAm.exe` ở mục [Releases](https://github.com/Hodo1310/LichAm/releases/latest).
+2. Bấm đúp vào file vừa tải. Chương trình tự cài rồi chạy, file tải về xoá được.
 
-Chương trình được chép vào `%LOCALAPPDATA%\Programs\VN_LichAm`, có lối tắt trong menu Start và tự chạy khi mở máy. Không cần cài thêm .NET.
+Chương trình được chép vào `%LOCALAPPDATA%\Programs\VN_LichAm`, có lối tắt ở menu Start và Desktop, tự chạy khi mở máy. Không cần quyền Admin, không cần cài thêm .NET. Vẫn có file zip kèm `Cai dat.cmd` cho ai quen cài kiểu cũ.
 
-Sự kiện lưu ở `%APPDATA%\VN_LichAm\su_kien.txt`. Gỡ cài đặt bằng `Go cai dat.cmd`, danh sách sự kiện vẫn được giữ lại.
+Sự kiện lưu ở `%APPDATA%\VN_LichAm\su_kien.txt`. Gỡ cài đặt ở Settings > Apps (tìm "Lịch âm Việt Nam"), danh sách sự kiện vẫn được giữ lại.
 
-Từ bản 1.3, chương trình tự báo và tự cập nhật. Máy đang dùng bản 1.2 trở về trước thì tải zip bản mới cài đè một lần theo hai bước trên, sau đó không phải cài tay nữa.
+Từ bản 1.3, chương trình tự báo và tự cập nhật. Máy đang dùng bản 1.2 trở về trước thì tải bản mới cài đè một lần, sau đó không phải cài tay nữa.
 
 ## Hỏi đáp
 
@@ -70,6 +70,7 @@ Chạy `build.ps1` để biên dịch `VN_LichAm.exe` bằng trình biên dịch
 | `src\CalendarForm.cs`, `src\ConvertForm.cs`, `src\Theme.cs` | Giao diện lịch, đổi ngày, màu theo Windows |
 | `src\ClockHook.cs`, `src\TrayApp.cs` | Bắt cú bấm vào đồng hồ, icon ở khay hệ thống |
 | `src\Updater.cs` | Hỏi GitHub bản mới, tải `VN_LichAm.exe` và thay file đang chạy |
+| `src\Installer.cs` | Tự cài khi bấm đúp file tải về, gỡ cài đặt từ Settings > Apps |
 | `tests\` | Kiểm thử phần tính âm lịch và phần cập nhật |
 | `src\app.ico`, `src\app.svg` | Icon chương trình và bản vẽ gốc |
 | `docs\` | Ảnh chụp giao diện cho trang này |

@@ -497,6 +497,31 @@ namespace LichAm
         [STAThread]
         static void Main(string[] args)
         {
+            if (Array.IndexOf(args, "--uninstall") >= 0)
+            {
+                Application.EnableVisualStyles();
+                if (MessageBox.Show("Gỡ Lịch âm Việt Nam khỏi máy này?\n\nDanh sách sự kiện, ngày giỗ vẫn giữ lại.", "Lịch âm",
+                        MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                Installer.Uninstall();
+                MessageBox.Show("Đã gỡ Lịch âm Việt Nam.", "Lịch âm");
+                return;
+            }
+            // Bấm đúp file tải về (ở ngoài thư mục cài): tự cài vào máy rồi chạy bản đã cài.
+            if (args.Length == 0 && !Installer.IsRunningInstalled)
+            {
+                Application.EnableVisualStyles();
+                try { Installer.Install(); }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Không cài được: " + ex.Message, "Lịch âm", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                try { System.Diagnostics.Process.Start(Installer.InstalledExe); } catch { }
+                MessageBox.Show("Đã cài Lịch âm Việt Nam. Lịch âm đã chạy và sẽ tự chạy mỗi lần mở máy.\n\n" +
+                    "Bấm vào đồng hồ trên thanh tác vụ để mở lịch. Nếu icon số ngày âm nằm trong nhóm ẩn (mũi tên ^ cạnh đồng hồ), kéo nó ra thanh tác vụ.\n\n" +
+                    "File vừa tải về không cần nữa, bạn xoá được.", "Lịch âm", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
             bool created;
             Mutex mutex = new Mutex(true, @"Local\VN_LichAm_SingleInstance", out created);
             EventWaitHandle show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\VN_LichAm_Show");

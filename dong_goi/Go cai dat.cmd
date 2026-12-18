@@ -9,9 +9,11 @@ ping -n 2 127.0.0.1 >nul
 
 reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v VN_LichAm /f >nul 2>&1
 reg delete "HKCU\Software\VN_LichAm" /f >nul 2>&1
+reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\VN_LichAm" /f >nul 2>&1
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$ten='L'+[char]0x1ECB+'ch '+[char]0xE2+'m Vi'+[char]0x1EC7+'t Nam';" ^
-  "Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('Programs')) ($ten+'.lnk')) -ErrorAction SilentlyContinue"
+  "Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('Programs')) ($ten+'.lnk')) -ErrorAction SilentlyContinue;" ^
+  "Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('Desktop')) ($ten+'.lnk')) -ErrorAction SilentlyContinue"
 rmdir /s /q "%DICH%" >nul 2>&1
 
 echo.
