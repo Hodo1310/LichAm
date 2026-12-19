@@ -2,7 +2,7 @@
 
 Lịch âm thay cho khay lịch của Windows 10 và Windows 11. Bấm vào đồng hồ trên thanh tác vụ là ra lịch có ngày âm, can chi, ngày hoàng đạo, tiết khí và giờ tốt.
 
-**[Tải bản mới nhất](https://github.com/Hodo1310/LichAm/releases/latest)**, chọn file `VN_LichAm.exe` ở mục Assets rồi bấm đúp là tự cài. Miễn phí, không quảng cáo, không cần quyền Admin.
+**[Tải bản mới nhất](https://github.com/Huu-Ha/LichAm/releases/latest)**, chọn file `VN_LichAm.exe` ở mục Assets rồi bấm đúp là tự cài. Miễn phí, không quảng cáo, không cần quyền Admin.
 
 | Lịch | Sự kiện của bạn |
 |---|---|
@@ -37,7 +37,7 @@ Lịch âm thay cho khay lịch của Windows 10 và Windows 11. Bấm vào đ�
 
 ## Cài đặt
 
-1. Tải file `VN_LichAm.exe` ở mục [Releases](https://github.com/Hodo1310/LichAm/releases/latest).
+1. Tải file `VN_LichAm.exe` ở mục [Releases](https://github.com/Huu-Ha/LichAm/releases/latest).
 2. Bấm đúp vào file vừa tải. Chương trình tự cài rồi chạy, file tải về xoá được.
 
 Chương trình được chép vào `%LOCALAPPDATA%\Programs\VN_LichAm`, có lối tắt ở menu Start và Desktop, tự chạy khi mở máy. Không cần quyền Admin, không cần cài thêm .NET.

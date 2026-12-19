@@ -54,10 +54,17 @@ namespace LichAm
             DeleteFile(InstalledExe + ":Zone.Identifier");   // bỏ dấu "tải từ Internet"
             foreach (string f in new[] { "VN_LichAm.old", "VN_LichAm.new" })
                 try { File.Delete(Path.Combine(InstallDir, f)); } catch { }
-            CreateShortcut(StartMenuLink, InstalledExe);
-            CreateShortcut(DesktopLink, InstalledExe);
             using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RunKey))
                 k.SetValue("VN_LichAm", "\"" + InstalledExe + "\" --auto");
+            Register();
+        }
+
+        /// Tạo lối tắt ở menu Start và Desktop, ghi mục gỡ cài đặt, làm mới icon.
+        /// Gọi cả sau mỗi lần tự cập nhật, để máy cài từ bản cũ cũng có lối tắt ngoài màn hình.
+        public static void Register()
+        {
+            CreateShortcut(StartMenuLink, InstalledExe);
+            CreateShortcut(DesktopLink, InstalledExe);
             try
             {
                 using (RegistryKey k = Registry.CurrentUser.CreateSubKey(UninstallKey))
@@ -65,7 +72,7 @@ namespace LichAm
                     k.SetValue("DisplayName", AppName);
                     k.SetValue("DisplayIcon", InstalledExe);
                     k.SetValue("DisplayVersion", Updater.Current.ToString(3));
-                    k.SetValue("Publisher", "Hodo1310");
+                    k.SetValue("Publisher", "Huu-Ha");
                     k.SetValue("InstallLocation", InstallDir);
                     k.SetValue("UninstallString", "\"" + InstalledExe + "\" --uninstall");
                     k.SetValue("NoModify", 1, RegistryValueKind.DWord);

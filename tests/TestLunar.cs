@@ -34,8 +34,8 @@ static class TestLunar
     // Đọc thông tin bản phát hành trên GitHub và đổi file khi cập nhật
     static void CheckUpdater()
     {
-        string json = "{\"tag_name\": \"v1.3\", \"assets\": [{\"browser_download_url\": \"https://github.com/Hodo1310/LichAm/releases/download/v1.3/VN_LichAm_1.3.zip\"}," +
-                      "{\"browser_download_url\": \"https://github.com/Hodo1310/LichAm/releases/download/v1.3/VN_LichAm.exe\"}]}";
+        string json = "{\"tag_name\": \"v1.3\", \"assets\": [{\"browser_download_url\": \"https://github.com/Huu-Ha/LichAm/releases/download/v1.3/VN_LichAm_1.3.zip\"}," +
+                      "{\"browser_download_url\": \"https://github.com/Huu-Ha/LichAm/releases/download/v1.3/VN_LichAm.exe\"}]}";
         string err;
         UpdateInfo u = Updater.Parse(json, new Version("1.2.0.0"), out err);
         Ok(u != null && u.Version == new Version(1, 3, 0, 0) && u.DownloadUrl.EndsWith("/v1.3/VN_LichAm.exe"), "Cập nhật: 1.2 thấy bản 1.3 và đúng file exe");

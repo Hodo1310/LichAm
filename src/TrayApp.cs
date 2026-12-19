@@ -533,6 +533,9 @@ namespace LichAm
             }
             if (!created) { show.Set(); return; }
             Updater.CleanUp();
+            // Vừa tự cập nhật xong: tạo lại lối tắt Start, Desktop và mục gỡ cài đặt (không đổi việc tự chạy khi mở máy).
+            if (Array.IndexOf(args, "--cho") >= 0 && Installer.IsRunningInstalled)
+                try { Installer.Register(); } catch { }
 
             bool auto = Array.IndexOf(args, "--auto") >= 0;
             Application.EnableVisualStyles();

@@ -19,7 +19,7 @@ namespace LichAm
 
     static class Updater
     {
-        public const string Repo = "Hodo1310/LichAm";
+        public const string Repo = "Huu-Ha/LichAm";
         public const string AssetName = "VN_LichAm.exe";
         public static string ReleasesPage { get { return "https://github.com/" + Repo + "/releases/latest"; } }
 
